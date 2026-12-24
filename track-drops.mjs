@@ -4,6 +4,7 @@
 // Usage: node track-drops.mjs        (needs git and Node 18+)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const REPO = 'https://github.com/taxfree007/chat-raid-heroes';
 const BRANCH = 'chat-raid-data';
@@ -113,9 +114,48 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
 const mounts = Object.entries(chars).map(([login, c]) => ({ p: c.name ?? login, own: c.mounts ?? [], ride: c.mount ?? '' }));
 // Items saved before levels were stored get theirs from their power, as the game does it.
 const WEIGHT = { shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
+// The game's own stat formulas, to see what an enchant really gives a hero, caps included.
+// Pinned to a reviewed commit, so new code in the game never runs here unread. Bump it when the formulas change.
+const CODE_COMMIT = '5049f226807e1032137a6b8042b386055f13382b';
+const CODE_DIR = 'crh-code.git';
+function gameRules() {
+  try {
+    if (!existsSync(CODE_DIR)) git(['clone', '--bare', '--single-branch', '--branch', 'main', REPO, CODE_DIR]);
+    const source = git(['-C', CODE_DIR, 'show', `${CODE_COMMIT}:heroart.js`]).toString();
+    const window = {};
+    vm.runInNewContext(source, { window, document: {} }, { timeout: 5000 });
+    return window.ChatRaidArt;
+  } catch (e) {
+    console.warn(`No enchant previews: ${e.message.split('\n')[0]}`);
+    return null;
+  }
+}
+const rules = gameRules();
+const TIER = { minor: 1, greater: 2, legendary: 3 };
+const numbers = c => {
+  const s = rules.statsOf(c);
+  return [s.main, s.hp, s.critPct, s.critDmgPct, s.hastePct, s.speedPct, s.powerPct, s.armorPct, s.hitPct];
+};
+// Stats now, and after each enchant the hero can pay for, on each worn item it could go on.
+function preview(c) {
+  if (!rules) return {};
+  try {
+    const after = {};
+    for (const [id, E] of Object.entries(rules.ENCHANTS)) {
+      if (!Object.entries(E.cost).every(([k, n]) => (c.elem?.[k] ?? 0) >= n)) continue;
+      for (const [slot, item] of Object.entries(c.gear ?? {})) {
+        if (!item || !rules.ENCH_ON[E.on].slots.includes(item.slot)) continue;
+        if ((TIER[rules.ENCHANTS[item.ench]?.tier] ?? 0) >= TIER[E.tier]) continue;
+        (after[id] ??= {})[item.id] = numbers({ ...c, gear: { ...c.gear, [slot]: { ...item, ench: id } } });
+      }
+    }
+    return { now: numbers(c), after };
+  } catch { return {}; }
+}
 // What each hero wears now: slot -> [item level, name, has an enchant].
 const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
+  ...preview(c),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl || Math.max(1, Math.round((i.power || 0) / (WEIGHT[i.slot] || 1))), i.name, i.ench ?? '', i.id, i.slot]])),
 }));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
