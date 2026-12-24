@@ -32,14 +32,16 @@ const ENCH = {
   voidwoven: ["Voidwoven Mind", 'legendary'],
   eclipse: ["Sanguine Eclipse", 'legendary'],
 };
+// Recipes, from ENCHANTS in the game's heroart.js.
+const RECIPES = {"emberglow": ["weapon", {"cdmg": 10}, {"fire": 4}], "frostweave": ["armor", {"armor": 0.6}, {"frost": 4}], "vigor": ["armor", {"hp": 2}, {"holy": 4}], "nightstep": ["armor", {"speed": 1}, {"shadow": 4}], "focus": ["jewel", {"haste": 1}, {"arcane": 4}], "viper": ["weapon", {"crit": 0.7}, {"venom": 4}], "stormcharge": ["weapon", {"power": 1.2}, {"thunder": 4}], "bloodbound": ["jewel", {"main": 1.5}, {"blood": 4}], "inferno": ["weapon", {"cdmg": 20, "crit": 1}, {"fire": 10, "thunder": 5}], "glacial": ["armor", {"armor": 1.2, "hp": 3}, {"frost": 10, "holy": 5}], "seraph": ["jewel", {"haste": 1.5, "power": 1.5}, {"holy": 10, "arcane": 5}], "assassin": ["weapon", {"crit": 1.2, "hit": 0.5}, {"shadow": 10, "venom": 5}], "runic": ["armor", {"power": 2, "haste": 1}, {"arcane": 10, "frost": 5}], "plague": ["armor", {"main": 3}, {"venom": 10, "blood": 5}], "tempest": ["armor", {"speed": 2, "crit": 0.5}, {"thunder": 10, "shadow": 5}], "crimson": ["weapon", {"main": 3, "cdmg": 10}, {"blood": 10, "fire": 5}], "dragonstorm": ["weapon", {"main": 6, "cdmg": 25, "crit": 1.5}, {"fire": 20, "thunder": 12, "starheart": 3}], "firstdawn": ["armor", {"hp": 8, "armor": 2}, {"holy": 20, "frost": 12, "starheart": 3}], "voidwoven": ["jewel", {"haste": 3, "power": 3, "main": 3}, {"shadow": 20, "arcane": 12, "voidheart": 2}], "eclipse": ["weapon", {"main": 5, "hp": 5, "crit": 1.5}, {"blood": 20, "shadow": 12, "voidheart": 2, "starheart": 2}]};
 // Escape "<" so no value from the data can close the script element.
 const json = JSON.stringify(rows).replace(/</g, '\\u003c');
 
 const html = `<!DOCTYPE html>
-<html lang="fi"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chat Raiders: drop-tilastot</title>
-<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants, repeated items charts of the leaders' race and rarity by source, duel records, damage, healing and damage taken, a gear check for each hero, and map votes with their loot; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
+<title>Chat Raiders: drop stats</title>
+<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Grouped tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants, repeated items charts of the leaders' race and rarity by source, duel records, damage, healing and damage taken, a gear check for each hero, and map votes with their loot; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
 <style>
 /* Colours and fonts follow the game page's default "tavern" theme and "classic" font. */
 :root{color-scheme:dark;--bg:#14100c;--bg2:#2b2118;--edge:#b8923f;--edge2:#6d5a2f;--edge3:#5b4a2c;--gold:#f0cf7a;--on-gold:#1a130b;--fg:#f3e9d2;--mut:#d8c9a8;--mut2:#a8997a;--btn:#5a4520;--btn3:#2a2118;--head:Georgia,"Palatino Linotype",serif}
@@ -49,13 +51,21 @@ body{margin:0;min-height:100vh;color:var(--fg);font:14px/1.3 "Segoe UI",system-u
 h1,h2{font-family:var(--head);color:var(--gold);margin:0}
 header{text-align:center;padding:8px 8px 0}
 header h1{font-size:30px;letter-spacing:1px}
+#lang{position:absolute;top:8px;right:10px;display:flex;gap:4px}
+#lang button{display:grid;padding:3px;background:var(--btn3);border-color:var(--edge2);opacity:.55}
+#lang button[aria-pressed=true]{opacity:1;border-color:var(--gold)}
+#lang svg{width:26px;height:17px}
 header p{margin:0;color:var(--mut2);font-size:12px}
 #age.stale{color:#ff9a2e;font-weight:700}
 button{font:inherit;cursor:pointer;color:#fff;background:var(--btn);border:1px solid var(--edge);border-radius:5px;padding:4px 10px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 nav{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding:8px 6px 0;border-bottom:2px solid var(--edge2)}
-nav button{font:700 14px var(--head);padding:6px 8px;color:var(--mut);background:var(--btn3);border-color:var(--edge2);border-bottom:none;border-radius:8px 8px 0 0}
+nav button{font:700 14px var(--head);padding:6px 14px;color:var(--mut);background:var(--btn3);border-color:var(--edge2);border-bottom:none;border-radius:8px 8px 0 0}
 nav button[aria-pressed=true]{color:var(--on-gold);background:var(--gold);border-color:var(--gold)}
+#subtabs{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding:8px 6px 0}
+#subtabs:empty{display:none}
+#subtabs button{font-size:12.5px;background:var(--btn3);border-color:var(--edge2);color:var(--mut)}
+#subtabs button[aria-pressed=true]{background:#6f5628;border-color:var(--gold);color:#fff}
 .page{display:grid;grid-template-columns:296px minmax(0,420px) 296px;justify-content:center;align-items:start;gap:14px;padding:12px 10px}
 .col{display:grid;gap:10px;min-width:0}
 .card{border:2px solid var(--edge);border-radius:10px;padding:10px;background:linear-gradient(rgba(48,37,26,.97),rgba(22,17,12,.97));box-shadow:0 0 0 1px #000,inset 0 0 24px rgba(0,0,0,.55)}
@@ -95,22 +105,32 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .heat th{font-weight:400;color:var(--mut);text-align:center;overflow:hidden}
 .heat th:first-child{text-align:left;white-space:nowrap;text-overflow:ellipsis}
 .heat td{text-align:center;height:22px;border-radius:3px}
-@media (max-width:1750px){nav button{font-size:12px;padding:6px 7px}}
-@media (max-width:1050px){.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
+@media (max-width:1050px){#lang{position:static;justify-content:flex-end}.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
+/* The hero and combat views are not about drops, so the drop cards are left out. */
+body.solo #recap,body.solo #latestcard,body.solo.notime #ranges,body.solo .page>.col:last-child{display:none}
+body.solo .page{grid-template-columns:minmax(0,480px)}
+body.solo #main{order:0}
+/* A hero's gear check: two columns side by side, one under the other on narrow screens. */
+body.check .page{grid-template-columns:minmax(0,900px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start;margin-top:8px}
+.two .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.two .head button{font-size:12px;padding:2px 8px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><h1>Chat Raiders: drop-tilastot</h1><p><span id="info"></span> · <span id="age"></span></p></header>
+<header><div id="lang"><button data-lang="en" title="English" aria-label="English"><svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0L0 30"/><path stroke="#c8102e" stroke-width="2.5" d="M0 0l60 30M60 0L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg></button><button data-lang="fi" title="Suomi" aria-label="Suomi"><svg viewBox="0 0 18 11" aria-hidden="true"><path fill="#fff" d="M0 0h18v11H0z"/><path fill="#003580" d="M5 0h3v11H5z M0 4h18v3H0z"/></svg></button></div><h1 data-t="Chat Raiders: drop-tilastot">Chat Raiders: drop stats</h1><p><span id="info"></span> · <span id="age"></span></p></header>
 <nav id="tabs"></nav>
+<div id="subtabs"></div>
 <section class="card recap" id="recap" aria-label="Viime session yhteenveto"></section>
 <div class="page">
   <div class="col">
-    <section class="card"><input id="who" placeholder="Hae Twitch-nimellä" aria-label="Hae Twitch-nimellä"><div class="seg" id="ranges"></div></section>
-    <section class="card"><h2>Latest drops</h2><div id="latest"></div></section>
+    <section class="card"><input id="who" placeholder="Search by Twitch name" aria-label="Search by Twitch name"><div class="seg" id="ranges"></div></section>
+    <section class="card" id="latestcard"><h2 data-t="Latest drops">Latest drops</h2><div id="latest"></div></section>
   </div>
   <div class="col" id="main"><section class="card"><h2 id="heading"></h2><p class="note" id="note"></p><div id="list"></div><button id="more"></button></section></div>
   <div class="col">
-    <section class="card"><h2>Harvinaisuudet</h2><div id="rarity"></div></section>
-    <section class="card"><h2>Droppeja tunneittain</h2><div id="hours" class="hours"></div><div class="axis" id="axis"></div><p class="note">Punainen osa = Mythic tai Unique. Tyhjät tunnit on jätetty pois.</p></section>
-    <section class="card"><h2>Paras loot</h2><div id="best"></div></section>
+    <section class="card"><h2 data-t="Harvinaisuudet">Rarities</h2><div id="rarity"></div></section>
+    <section class="card"><h2 data-t="Droppeja tunneittain">Drops per hour</h2><div id="hours" class="hours"></div><div class="axis" id="axis"></div><p class="note" data-t="Punainen osa = Mythic tai Unique. Tyhjät tunnit on jätetty pois.">Red = Mythic or Unique. Empty hours are left out.</p></section>
+    <section class="card"><h2 data-t="Paras loot">Best loot</h2><div id="best"></div></section>
   </div>
 </div>
 <script>
@@ -119,6 +139,7 @@ const BUILT = ${Date.now()};
 const EV = ${JSON.stringify(events).replace(/</g, '\\u003c')};
 // Enchant names and tiers, from ENCHANTS in the game's heroart.js.
 const ENCH = ${JSON.stringify(ENCH).replace(/</g, '\\u003c')};
+const RECIPES = ${JSON.stringify(RECIPES)};
 // Rarity upgrades and corrupted items were added to the altar at this time.
 const ALTAR_NEW = Date.parse('2026-12-24T19:26:41+02:00');
 const R = [['uncommon','Uncommon','#3fcf5a'],['rare','Rare','#3d9bff'],['epic','Epic','#b55cff'],['legendary','Legendary','#ff9a2e'],['mythic','Mythic','#ff3b5c'],['unique','Unique','#2ff5c4']];
@@ -127,12 +148,12 @@ const GROUPS = {'Plate':['warrior','paladin','shaman'],'Cloth':['priest','mage',
 const VIEWS = {
   '🏆 Pelaajat': ['Eniten droppeja', d => d.p],
   '⚔️ Classit': ['Classit', d => (CLASS[d.c] || [d.c])[0]],
-  '🛡️ Armor-ryhmät': ['Armor-ryhmät', d => d.s === 'pet' ? 'Petit' : Object.keys(GROUPS).find(g => d.g.every(c => GROUPS[g].includes(c))) || 'Muut'],
+  '🛡️ Armor-ryhmät': ['Armor-ryhmät', d => d.s === 'pet' ? tr('Petit') : Object.keys(GROUPS).find(g => d.g.every(c => GROUPS[g].includes(c))) || tr('Muut')],
   '💍 Slotit': ['Slotit', d => d.s],
-  '🐉 Bossit': ['Mistä dropit tulevat', d => d.f || 'Muu'],
+  '🐉 Bossit': ['Mistä dropit tulevat', d => d.f || tr('Muu')],
   '🎲 Rollit': ['Korkein keskimääräinen voittoroll', d => d.p, 'Vähintään 10 rollattua droppia. Luku on vain voittaneista heitoista.'],
   '🍀 Onni': ['Mythic + Unique -osuus dropeista', d => d.p, 'Vähintään 10 droppia valitulta ajalta.'],
-  '📈 Mythic %': ['Bossien Mythic + Unique -osuus', d => d.f || 'Muu', 'Vähintään 10 droppia valitulta ajalta. Lähteinä myös arkut ja trial.'],
+  '📈 Mythic %': ['Bossien Mythic + Unique -osuus', d => d.f || tr('Muu'), 'Vähintään 10 droppia valitulta ajalta. Lähteinä myös arkut ja trial.'],
   '💎 Löydöt': ['Harvinaiset löydöt', null, 'Uniquet, settipalat ja petit, uusin ensin.'],
   '🔥 Alttari': ['Alttarin uhraukset', null, 'Nousu ja Corrupted ovat mahdollisia 24.12. klo 19.26 alkaen.'],
   '✨ Enchantit': ['Enchantit', null, 'Enchantit, jotka ovat näkyneet jonkun itemissä.'],
@@ -144,24 +165,60 @@ const VIEWS = {
   '📊 Chartit': ['Kärjen kisa', null, 'Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.'],
   '🔁 Toistot': ['Sama itemi useammin kuin kerran', d => d.p + '\\n' + d.n, 'Sama pelaaja ja sama itemin nimi. Statsit voivat erota.'],
 };
+// The views grouped under the main tabs.
+const TABS = {
+  '🎁 Loot': ['🏆 Pelaajat', '⚔️ Classit', '🛡️ Armor-ryhmät', '💍 Slotit', '🐉 Bossit', '💎 Löydöt', '🧩 Setit', '🔁 Toistot', '📊 Chartit'],
+  '🍀 Tuuri': ['🎲 Rollit', '🍀 Onni', '📈 Mythic %', '🔥 Alttari', '✨ Enchantit'],
+  '💥 Taistelu': ['💥 DPS', '🤺 Duelit', '🗺️ Mapit'],
+  '🧭 Oma hahmo': ['🧭 Hahmo'],
+};
+const lastView = {};
+function navigation() {
+  const current = Object.keys(TABS).find(g => TABS[g].includes(state.view));
+  lastView[current] = state.view;
+  const button = (label, pressed, view) => {
+    const b = el('button', '', tr(label)); b.setAttribute('aria-pressed', pressed);
+    b.onclick = () => { state.view = view; state.all = false; state.player = ''; draw(); }; return b;
+  };
+  $('tabs').replaceChildren(...Object.keys(TABS).map(g => button(g, g === current, lastView[g] || TABS[g][0])));
+  $('subtabs').replaceChildren(...(TABS[current].length > 1 ? TABS[current].map(v => button(v, v === state.view, v)) : []));
+}
 const isTop = d => d.r === 'mythic' || d.r === 'unique';
 const last = D.length ? D[D.length - 1].t : 0;
 // "Latest session" starts after the newest break of 3 hours or more.
 let start = D.length ? D[0].t : 0;
 for (let i = D.length - 1; i > 0; i--) if (D[i].t - D[i - 1].t > 3 * 36e5) { start = D[i].t; break; }
 const RANGES = { 'Koko kausi': 0, 'Viime sessio': start, 'Viimeiset 2 h': last - 2 * 36e5 };
-const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '', metric: 'DPS' };
+const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '', metric: 'DPS', lang: 'en' };
 // Remember the selection over reloads; storage may be unavailable.
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('crh3') || '{}')); } catch {}
 const $ = id => document.getElementById(id);
+try { state.lang = localStorage.getItem('crh-lang') || state.lang; } catch {}
+// The Finnish text is the key; EN holds the English for it.
+const EN = {"Enchanttaa nyt": "Enchant now", "Hinta: ": "Cost: ", "Itemiin: ": "Onto: ", " · korvaa ": " · replaces ", "Kopioi komento": "Copy command", "Jokainen vaihtoehto on laskettu erikseen: samoja elementaaleja ei voi käyttää kahdesti.": "Each option is counted on its own: the same elementals cannot be spent twice.", "Elementaalit eivät juuri nyt riitä mihinkään parannukseen.": "The elementals do not pay for any improvement right now.", "🏆 Pelaajat": "🏆 Players", "⚔️ Classit": "⚔️ Classes", "🛡️ Armor-ryhmät": "🛡️ Armor groups", "💍 Slotit": "💍 Slots", "🐉 Bossit": "🐉 Bosses", "🎲 Rollit": "🎲 Rolls", "🍀 Onni": "🍀 Luck", "💎 Löydöt": "💎 Rare finds", "🔥 Alttari": "🔥 Altar", "✨ Enchantit": "✨ Enchants", "🤺 Duelit": "🤺 Duels", "🧭 Hahmo": "🧭 Hero", "🗺️ Mapit": "🗺️ Maps", "🧩 Setit": "🧩 Sets", "📊 Chartit": "📊 Charts", "🔁 Toistot": "🔁 Repeats", "🍀 Tuuri": "🍀 Fortune", "💥 Taistelu": "💥 Combat", "🧭 Oma hahmo": "🧭 My hero", "Koko kausi": "Whole season", "Viime sessio": "Last session", "Viimeiset 2 h": "Last 2 h", "Eniten droppeja": "Most drops", "Classit": "Classes", "Armor-ryhmät": "Armor groups", "Slotit": "Slots", "Bossit": "Bosses", "Mistä dropit tulevat": "Where drops come from", "Korkein keskimääräinen voittoroll": "Highest average winning roll", "Vähintään 10 rollattua droppia. Luku on vain voittaneista heitoista.": "At least 10 rolled drops. Only winning rolls count.", "Mythic + Unique -osuus dropeista": "Mythic + Unique share of drops", "Vähintään 10 droppia valitulta ajalta.": "At least 10 drops in the chosen time.", "Bossien Mythic + Unique -osuus": "Mythic + Unique share by boss", "Vähintään 10 droppia valitulta ajalta. Lähteinä myös arkut ja trial.": "At least 10 drops in the chosen time. Chests and trials count as sources too.", "Harvinaiset löydöt": "Rare finds", "Uniquet, settipalat ja petit, uusin ensin.": "Uniques, set pieces and pets, newest first.", "Alttarin uhraukset": "Altar sacrifices", "Nousu ja Corrupted ovat mahdollisia 24.12. klo 19.26 alkaen.": "Upgrades and Corrupted are possible since 24 Dec 19:26.", "Enchantit": "Enchants", "Enchantit, jotka ovat näkyneet jonkun itemissä.": "Enchants that have been seen on someone\u2019s item.", "Duelit": "Duels", "Voitot ja tappiot valitulta ajalta.": "Wins and losses in the chosen time.", "DPS, healing ja damage taken": "DPS, healing and damage taken", "Per sekunti maailmanboss-taisteluista, vähintään 5 min taisteluaikaa. Aikasuodatin ei vaikuta. Damage taken on tulkinta datasta.": "Per second in world boss fights, at least 5 min of fighting. The time filter does not apply. Damage taken is inferred from the data.", "Hahmotarkistus": "Gear check", "Valitse pelaaja. Näet heikoimmat slotit, puuttuvat enchantit ja mistä niihin on pudonnut parempaa.": "Pick a player to see the weakest slots, missing enchants and where better items have dropped.", "Mappien äänet ja loot": "Map votes and loot", "Loot = dropit mapin valinnasta seuraavaan valintaan, enintään 20 min.": "Loot = drops from the map being picked until the next pick, at most 20 min.", "Settien keräily": "Set collection", "Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.": "Drops of the whole season; the time filter does not apply. Pieces gained elsewhere are not shown.", "Kärjen kisa": "Race for the lead", "Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.": "Running totals of the top five. The x axis moves one drop at a time, so breaks do not show.", "Sama itemi useammin kuin kerran": "Same item more than once", "Sama pelaaja ja sama itemin nimi. Statsit voivat erota.": "Same player and item name. Stats may differ.", "Petit": "Pets", "Muut": "Others", "Muu": "Other", "Chat Raiders: drop-tilastot": "Chat Raiders: drop stats", "Viime session yhteenveto": "Last session summary", "Hae Twitch-nimellä": "Search by Twitch name", "Harvinaisuudet": "Rarities", "Droppeja tunneittain": "Drops per hour", "Punainen osa = Mythic tai Unique. Tyhjät tunnit on jätetty pois.": "Red = Mythic or Unique. Empty hours are left out.", "Paras loot": "Best loot", "Latest drops": "Latest drops", " · edellinen ": " · previous ", "Viime sessio ": "Last session ", " droppia": " drops", "Eniten Mythic/Unique": "Most Mythic/Unique", " kpl": " pcs", "Session paras itemi": "Best item of the session", "Kopioi linkki": "Copy link", "Kopioitu": "Copied", "Puuttuu: ": "Missing: ", "Kaikki osat saatu": "All pieces found", "Korkein saatu item level: ": "Highest item level won: ", "← Takaisin": "← Back", " droppia valitulta ajalta": " drops in the chosen time", "Kehityskäyrä (korkein saatu ilvl, koko kausi)": "Progression (highest ilvl won, whole season)", "Parhaat itemit": "Best items", " uhrausta": " sacrifices", "uhrausta": "sacrifices", "Rarity nousi ": "Rarity went up ", "Nousi ": "Upgraded ", " enchanttausta": " enchants", "kpl": "pcs", "Ei droppeja valitulta ajalta.": "No drops in the chosen time.", "Kärjen kertyneet dropit": "Running drop totals of the leaders", "Osoita käyrää nähdäksesi tilanteen.": "Point at the chart to see the standings.", "Mistä harvinaiset tulevat": "Where the rare items come from", "Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ": "Share of each rarity among a source\u2019s drops (Uncommon and Rare left out). At least ", " droppia, järjestys: Mythic + Unique.": " drops, ordered by Mythic + Unique.", "Lähde (dropit)": "Source (drops)", " duelia": " duels", "Voittoprosentti ": "Win rate ", "Useimmin vastassa ": "Most often against ", "Bosseissa ": "World bosses ", "Koko kausi ": "Season ", "Kaatumisia koko kaudella ": "Falls this season ", " milj.": " million", " itemiä ilman enchanttia": " without enchant", "ilvl ka.": "avg ilvl", "Hahmon varusteita ei löydy datasta.": "No gear found for this hero.", "Tyhjä slotti": "Empty slot", " kpl, max ilvl ": " drops, max ilvl ", "Parempaa ei ole vielä nähty dropeissa.": "Nothing better has been seen in drops yet.", "Keskimääräinen ilvl ": "Average ilvl ", "Heikoimmat slotit": "Weakest slots", "Ilman enchanttia": "Without an enchant", "Kaikissa on enchant.": "Everything is enchanted.", "Valittu ": "Picked ", " kertaa": " times", "ääntä": "votes", "droppia": "drops", "ka.": "avg", " droppia, ilvl ": " drops, ilvl ", "Paras ": "Best ", " rollia": " rolls", "ei yhtään Mythicia": "no Mythic yet", " droppia viimeisimmän jälkeen": " drops since the last one", "Näytä vähemmän": "Show less", "Näytä kaikki (": "Show all (", " pelaajaa)": " players)", "juuri nyt": "just now", " min sitten": " min ago", "Päivitetty ": "Updated ", " – data voi olla vanhentunutta": " – data may be out of date", "Epävirallinen · ": "Unofficial · "};
+const tr = s => state.lang === 'fi' ? s : EN[s] ?? s;
+const locale = () => state.lang === 'fi' ? 'fi-FI' : 'en-GB';
+function language() {
+  document.documentElement.lang = state.lang;
+  document.title = tr('Chat Raiders: drop-tilastot');
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t);
+  $('who').placeholder = tr('Hae Twitch-nimellä'); $('who').setAttribute('aria-label', $('who').placeholder);
+  $('recap').setAttribute('aria-label', tr('Viime session yhteenveto'));
+  for (const b of document.querySelectorAll('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === state.lang);
+}
+for (const b of document.querySelectorAll('#lang button')) b.onclick = () => {
+  state.lang = b.dataset.lang;
+  try { localStorage.setItem('crh-lang', state.lang); } catch {}
+  draw();
+};
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const colored = (tag, cls, text, color) => { const e = el(tag, cls, text); e.style.color = color; return e; };
-const when = t => new Date(t).toLocaleString('fi-FI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const when = t => new Date(t).toLocaleString(locale(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function buttons(box, names, key) {
   box.replaceChildren(...names.map(n => {
-    const b = el('button', '', n); b.setAttribute('aria-pressed', n === state[key]);
-    b.onclick = () => { state[key] = n; state.all = false; if (key === 'view') state.player = ''; draw(); }; return b;
+    const b = el('button', '', tr(n)); b.setAttribute('aria-pressed', n === state[key]);
+    b.onclick = () => { state[key] = n; state.all = false; draw(); }; return b;
   }));
 }
 function bar(label, n, max, color) {
@@ -204,12 +261,12 @@ function recap() {
     box.append(el('span', '', label), strong, el('span', '', detail));
     return box;
   };
-  const versus = before ? ' · edellinen ' + before.length + ' / ' + before.filter(isTop).length : '';
+  const versus = before ? tr(' · edellinen ') + before.length + ' / ' + before.filter(isTop).length : '';
   $('recap').replaceChildren(
-    tile('Viime sessio ' + when(now[0].t), now.length + ' droppia', tops.length + ' Mythic/Unique' + versus),
-    tile('Eniten droppeja', joined(all), all.max + ' droppia'),
-    tile('Eniten Mythic/Unique', rare.max ? joined(rare) : '–', rare.max + ' kpl'),
-    tile('Session paras itemi', best.n, best.p + ' · ilvl ' + best.l, R[rank(best)][2]),
+    tile(tr('Viime sessio ') + when(now[0].t), now.length + tr(' droppia'), tops.length + ' Mythic/Unique' + versus),
+    tile(tr('Eniten droppeja'), joined(all), all.max + tr(' droppia')),
+    tile(tr('Eniten Mythic/Unique'), rare.max ? joined(rare) : '–', rare.max + tr(' kpl')),
+    tile(tr('Session paras itemi'), best.n, best.p + ' · ilvl ' + best.l, R[rank(best)][2]),
   );
 }
 
@@ -231,11 +288,11 @@ function readHash() {
   Object.assign(state, { view: '🏆 Pelaajat', range: 'Koko kausi', player: found.p, who: '', all: false });
 }
 function shareButton(name) {
-  const b = el('button', 'share', 'Kopioi linkki');
+  const b = el('button', 'share', tr('Kopioi linkki'));
   const base = inClaude || location.protocol === 'file:' ? PAGES_URL : location.href.split('#')[0];
   const url = base + '#p-' + encodeURIComponent(name);
   b.onclick = async () => {
-    try { await navigator.clipboard.writeText(url); b.textContent = 'Kopioitu'; }
+    try { await navigator.clipboard.writeText(url); b.textContent = tr('Kopioitu'); }
     catch { b.replaceWith(el('p', 'note', url)); }
   };
   return b;
@@ -265,7 +322,7 @@ function setRows(q) {
 function setRow(r) {
   const [word, pieces] = SETS[r.set], missing = pieces.filter((_, i) => !r.slots.has(SLOTS[i]));
   const row = el('div', 'row rank'), mid = el('div'), sub = el('span', 'sub');
-  sub.append(el('span', '', word), el('span', '', missing.length ? 'Puuttuu: ' + missing.join(', ') : 'Kaikki osat saatu'));
+  sub.append(el('span', '', word), el('span', '', missing.length ? tr('Puuttuu: ') + missing.join(', ') : tr('Kaikki osat saatu')));
   sub.lastChild.style.whiteSpace = 'normal';
   mid.append(colored('span', 'name', r.player, (CLASS[r.cls] || [0, '#f3e9d2'])[1]), sub);
   const num = el('div', 'num', r.slots.size + ' '); num.append(el('small', '', '/ 6'));
@@ -275,7 +332,7 @@ function setRow(r) {
 // Makes a row open a player's own view.
 function opens(row, player) {
   row.tabIndex = 0; row.setAttribute('role', 'button'); row.style.cursor = 'pointer';
-  row.onclick = () => { state.player = player; draw(); };
+  row.onclick = () => { state.player = player; state.all = false; draw(); };
   row.onkeydown = e => { if (e.key === 'Enter') row.click(); };
   return row;
 }
@@ -294,7 +351,7 @@ function curve(name) {
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const svg = node('svg', { class: 'curve', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Korkein saatu item level: ' + best });
+  const svg = node('svg', { class: 'curve', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': tr('Korkein saatu item level: ') + best });
   let path = 'M' + x(t0) + ' ' + y(points[0].v);
   for (const p of points.slice(1)) path += 'H' + x(p.t) + 'V' + y(p.v);
   svg.append(
@@ -316,7 +373,7 @@ function curve(name) {
 
 function playerView(name, list) {
   const items = list.filter(d => d.p === name);
-  const back = el('button', '', '← Takaisin');
+  const back = el('button', '', tr('← Takaisin'));
   back.onclick = () => { state.player = ''; draw(); };
   const line = (title, key, limit) => {
     const n = new Map();
@@ -332,13 +389,13 @@ function playerView(name, list) {
   }
   const rank = d => R.findIndex(r => r[0] === d.r);
   const best = [...items].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t);
-  const check = el('button', 'share', 'Hahmotarkistus');
+  const check = el('button', 'share', tr('Hahmotarkistus'));
   check.onclick = () => { state.view = '🧭 Hahmo'; draw(); };
   const actions = el('div'); actions.append(back, shareButton(name), check);
-  return [actions, el('p', 'note', items.length + ' droppia valitulta ajalta'), rar,
-    line('Classit', d => (CLASS[d.c] || [d.c])[0], 9), line('Slotit', d => d.s, 12), line('Bossit', d => d.f || 'Muu', 6),
-    el('b', '', 'Kehityskäyrä (korkein saatu ilvl, koko kausi)'), curve(name),
-    el('h2', '', 'Parhaat itemit'), ...best.slice(0, Math.max(2, Math.floor((innerHeight - 780) / 62))).map(dropRow)];
+  return [actions, el('p', 'note', items.length + tr(' droppia valitulta ajalta')), rar,
+    line(tr('Classit'), d => (CLASS[d.c] || [d.c])[0], 9), line(tr('Slotit'), d => d.s, 12), line(tr('Bossit'), d => d.f || tr('Muu'), 6),
+    el('b', '', tr('Kehityskäyrä (korkein saatu ilvl, koko kausi)')), curve(name),
+    el('h2', '', tr('Parhaat itemit')), ...best.slice(0, Math.max(2, Math.floor((innerHeight - 780) / 62))).map(dropRow)];
 }
 // A player's row on the altar and enchant tabs; it opens their view if they have drops.
 function statRow(pos, name, parts, value, unit) {
@@ -361,7 +418,7 @@ function altarRows(q) {
   const fresh = all.filter(a => a.t >= ALTAR_NEW), up = a => a.from && a.r !== a.from;
   const share = n => n + ' / ' + fresh.length + (fresh.length ? ' (' + Math.round(100 * n / fresh.length) + ' %)' : '');
   const total = el('div', 'row'), sums = el('span', 'sub');
-  sums.append(el('span', '', all.length + ' uhrausta'), el('span', '', 'Rarity nousi ' + share(fresh.filter(up).length)),
+  sums.append(el('span', '', all.length + tr(' uhrausta')), el('span', '', tr('Rarity nousi ') + share(fresh.filter(up).length)),
     colored('span', '', 'Corrupted ' + share(fresh.filter(a => a.cor).length), '#b8f02e'));
   total.append(sums);
   const corrupted = all.filter(a => a.cor && (!q || a.p.toLowerCase().includes(q))).reverse().map(a => {
@@ -372,13 +429,13 @@ function altarRows(q) {
   });
   const players = byPlayer(all).map(([name, items], i) => ({ name, items, pos: i + 1 }))
     .filter(r => !q || r.name.toLowerCase().includes(q)).map(r => {
-      const parts = [el('span', '', 'Nousi ' + r.items.filter(up).length),
+      const parts = [el('span', '', tr('Nousi ') + r.items.filter(up).length),
         colored('span', '', 'Corrupted ' + r.items.filter(a => a.cor).length, '#b8f02e')];
       for (const [key, label, color] of R) {
         const n = r.items.filter(a => a.r === key).length;
         if (n) parts.push(colored('span', '', label + ' ' + n, color));
       }
-      return statRow(r.pos, r.name, parts, r.items.length, 'uhrausta');
+      return statRow(r.pos, r.name, parts, r.items.length, tr('uhrausta'));
     });
   return [total, ...corrupted, ...players];
 }
@@ -391,18 +448,18 @@ function enchantRows(q) {
     return [...n].sort((a, b) => b[1] - a[1]).map(([k, v]) => colored('span', '', (ENCH[k] || [k])[0] + ' ' + v, color(k)));
   };
   const total = el('div', 'row'), sums = el('span', 'sub');
-  sums.append(el('span', '', all.length + ' enchanttausta'), ...counts(all));
+  sums.append(el('span', '', all.length + tr(' enchanttausta')), ...counts(all));
   total.append(sums);
   return [total, ...byPlayer(all).map(([name, items], i) => ({ name, items, pos: i + 1 }))
     .filter(r => !q || r.name.toLowerCase().includes(q))
-    .map(r => statRow(r.pos, r.name, counts(r.items), r.items.length, 'kpl'))];
+    .map(r => statRow(r.pos, r.name, counts(r.items), r.items.length, tr('kpl')))];
 }
 
 // Cumulative drops of the five players with the most drops in the chosen time, one step per drop.
 const LINES = ['#3987e5', '#008300', '#d55181', '#c98500', '#199e70'];
 function race(list) {
   const top = byPlayer(list).slice(0, 5).map(x => x[0]);
-  if (!top.length) return [el('p', 'note', 'Ei droppeja valitulta ajalta.')];
+  if (!top.length) return [el('p', 'note', tr('Ei droppeja valitulta ajalta.'))];
   const series = top.map(name => { let n = 0; return { name, v: list.map(d => d.p === name ? ++n : n) }; });
   const W = 396, H = 210, left = 26, right = 30, max = Math.max(...series.map(s => s.v[s.v.length - 1]));
   const x = i => left + (list.length > 1 ? i / (list.length - 1) : 1) * (W - left - right);
@@ -413,7 +470,7 @@ function race(list) {
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const svg = node('svg', { class: 'curve', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Kärjen kertyneet dropit' });
+  const svg = node('svg', { class: 'curve', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': tr('Kärjen kertyneet dropit') });
   for (const v of [0, Math.round(max / 2), max]) svg.append(
     node('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), stroke: '#3d3120' }),
     node('text', { x: 0, y: y(v) + 4 }, v));
@@ -428,7 +485,7 @@ function race(list) {
   svg.append(cross, node('text', { x: left, y: H - 4 }, when(list[0].t)),
     node('text', { x: W - right, y: H - 4, 'text-anchor': 'end' }, when(list[list.length - 1].t)));
   // Pointing at the chart shows the standings at that moment.
-  const tip = el('p', 'note', 'Osoita käyrää nähdäksesi tilanteen.');
+  const tip = el('p', 'note', tr('Osoita käyrää nähdäksesi tilanteen.'));
   svg.onpointermove = svg.onpointerdown = e => {
     const box = svg.getBoundingClientRect(), px = (e.clientX - box.left) * W / box.width;
     const k = Math.max(0, Math.min(list.length - 1, Math.round((px - left) / (W - left - right) * (list.length - 1))));
@@ -448,12 +505,12 @@ const HEAT = () => R.slice(2);
 const heatMin = list => list.length < 200 ? 5 : 10;
 function heatRows(list) {
   const map = new Map();
-  for (const d of list) { const k = d.f || 'Muu'; if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
+  for (const d of list) { const k = d.f || tr('Muu'); if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
   const share = items => items.filter(isTop).length / items.length;
   return [...map].filter(x => x[1].length >= heatMin(list)).sort((a, b) => share(b[1]) - share(a[1]) || b[1].length - a[1].length);
 }
 function heatmap(rows) {
-  const table = el('table', 'heat'), head = el('tr'), first = el('th', '', 'Lähde (dropit)');
+  const table = el('table', 'heat'), head = el('tr'), first = el('th', '', tr('Lähde (dropit)'));
   first.style.width = '40%'; head.append(first);
   HEAT().forEach(([, label, color]) => { const th = colored('th', '', label, color); th.style.fontSize = '11px'; th.title = label; head.append(th); });
   table.append(head);
@@ -482,28 +539,28 @@ function duelRows(q) {
     map.set(name, r);
   });
   const total = el('div', 'row'), sums = el('span', 'sub');
-  sums.append(el('span', '', all.length + ' duelia')); total.append(sums);
+  sums.append(el('span', '', all.length + tr(' duelia'))); total.append(sums);
   return [total, ...[...map.values()].sort((a, b) => b.won - a.won || a.lost - b.lost)
     .map((r, i) => ({ ...r, pos: i + 1 })).filter(r => !q || r.name.toLowerCase().includes(q)).map(r => {
       const rival = [...r.against].sort((a, b) => b[1] - a[1])[0];
-      return statRow(r.pos, r.name, [el('span', '', 'Voittoprosentti ' + Math.round(100 * r.won / (r.won + r.lost)) + ' %'),
-        el('span', '', 'Useimmin vastassa ' + rival[0] + ' (' + rival[1] + ')')], r.won + '–' + r.lost, '');
+      return statRow(r.pos, r.name, [el('span', '', tr('Voittoprosentti ') + Math.round(100 * r.won / (r.won + r.lost)) + ' %'),
+        el('span', '', tr('Useimmin vastassa ') + rival[0] + ' (' + rival[1] + ')')], r.won + '–' + r.lost, '');
     })];
 }
 // Per second in world boss fights, with the season totals under the name.
 const METRICS = { DPS: ['dmg', 'DPS'], Healing: ['heal', 'HPS'], 'Damage taken': ['taken', '/ s'] };
-const big = n => n >= 1e6 ? (n / 1e6).toLocaleString('fi-FI', { maximumFractionDigits: 1 }) + ' milj.' : n.toLocaleString('fi-FI');
+const big = n => n >= 1e6 ? (n / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 }) + tr(' milj.') : n.toLocaleString(locale());
 function combatRows(q) {
   const [key, unit] = METRICS[state.metric] || METRICS.DPS;
   const picker = el('div', 'seg'); picker.style.margin = '0 0 6px';
   buttons(picker, Object.keys(METRICS), 'metric');
   const rows = EV.combat.filter(r => r.secs >= 300 && r[key] > 0).sort((a, b) => b[key] / b.secs - a[key] / a.secs)
     .map((r, i) => ({ ...r, pos: i + 1 })).filter(r => !q || r.p.toLowerCase().includes(q)).map(r => {
-      const parts = [el('span', '', 'Bosseissa ' + big(r[key]))];
-      if (key === 'dmg') parts.push(el('span', '', 'Koko kausi ' + big(r.allDmg)));
-      if (key === 'heal') parts.push(el('span', '', 'Koko kausi ' + big(r.allHeal)));
-      if (key === 'taken') parts.push(el('span', '', 'Kaatumisia koko kaudella ' + r.falls));
-      return statRow(r.pos, r.p, parts, Math.round(r[key] / r.secs).toLocaleString('fi-FI'), unit);
+      const parts = [el('span', '', tr('Bosseissa ') + big(r[key]))];
+      if (key === 'dmg') parts.push(el('span', '', tr('Koko kausi ') + big(r.allDmg)));
+      if (key === 'heal') parts.push(el('span', '', tr('Koko kausi ') + big(r.allHeal)));
+      if (key === 'taken') parts.push(el('span', '', tr('Kaatumisia koko kaudella ') + r.falls));
+      return statRow(r.pos, r.p, parts, Math.round(r[key] / r.secs).toLocaleString(locale()), unit);
     });
   return [picker, ...rows];
 }
@@ -515,15 +572,60 @@ function heroRows(q) {
   return [...EV.gear].sort((a, b) => average(b) - average(a)).map((h, i) => ({ ...h, pos: i + 1 }))
     .filter(h => !q || h.p.toLowerCase().includes(q)).map(h => {
       const bare = GEAR.filter(s => h.g[s] && !h.g[s][2]).length;
-      const row = statRow(h.pos, h.p, [el('span', '', (CLASS[h.c] || [h.c])[0]), el('span', '', bare + ' itemiä ilman enchanttia')], average(h), 'ilvl ka.');
+      const row = statRow(h.pos, h.p, [el('span', '', (CLASS[h.c] || [h.c])[0]), el('span', '', bare + tr(' itemiä ilman enchanttia'))], average(h), tr('ilvl ka.'));
       return opens(row, h.p);
     });
 }
+// Enchants the realm knows that the hero's elementals pay for, each with the worn item it would improve most.
+// The game takes enchant tiers Minor, Greater and Legendary, and weapon, armour or ring and trinket recipes.
+const TIERS = { minor: [1, '#1eff00', 'Minor'], greater: [2, '#4aa3ff', 'Greater'], legendary: [3, '#ff8000', 'Legendary'] };
+const ON = { weapon: ['weapon'], armor: ['head', 'shoulders', 'chest', 'legs', 'back', 'gloves', 'belt'], jewel: ['ring', 'trinket'] };
+const FX = { crit: 'Crit', cdmg: 'Crit Damage', haste: 'Haste', speed: 'Speed', hit: 'Hit', armor: 'Armor', power: 'Power', main: 'main stat', hp: 'Health' };
+const tierOf = id => TIERS[(ENCH[id] || [])[1]] || [0, '#d8c9a8', ''];
+function enchantNow(hero) {
+  const start = ['emberglow', 'frostweave', 'vigor'];
+  const options = Object.entries(RECIPES)
+    .filter(([id, [, , cost]]) => (start.includes(id) || EV.known.includes(id)) && Object.entries(cost).every(([k, n]) => (hero.elem[k] || 0) >= n))
+    .map(([id, [on, fx, cost]]) => {
+      // Items with no enchant come first, then the highest item level; never one with an equal or better tier.
+      const target = GEAR.map(s => hero.g[s]).filter(x => x && ON[on].includes(x[4]) && tierOf(x[2])[0] < tierOf(id)[0])
+        .sort((a, b) => !!a[2] - !!b[2] || b[0] - a[0])[0];
+      return { id, fx, cost, target };
+    }).filter(o => o.target).sort((a, b) => tierOf(b.id)[0] - tierOf(a.id)[0]);
+  const have = el('span', 'sub');
+  for (const [k, n] of Object.entries(hero.elem).sort((a, b) => b[1] - a[1])) if (n) have.append(el('span', '', k + ' ' + n));
+  const rows = options.map(o => {
+    const [, color, tier] = tierOf(o.id), row = el('div', 'row'), sub = el('span', 'sub'), where = el('span', 'sub');
+    sub.append(el('span', '', tier), el('span', '', Object.entries(o.fx).map(([k, v]) => '+' + v + '% ' + (FX[k] || k)).join(', ')),
+      el('span', '', tr('Hinta: ') + Object.entries(o.cost).map(([k, n]) => n + ' ' + k).join(', ')));
+    where.append(el('span', '', tr('Itemiin: ') + o.target[1] + ' · ilvl ' + o.target[0] + (o.target[2] ? tr(' · korvaa ') + (ENCH[o.target[2]] || [o.target[2]])[0] : '')));
+    where.style.color = '#f0cf7a';
+    const command = '!enchant ' + o.target[3] + ' ' + o.id, copy = el('button', '', tr('Kopioi komento'));
+    copy.title = command;
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(command); copy.textContent = tr('Kopioitu'); }
+      catch { copy.replaceWith(el('p', 'note', command)); }
+    };
+    const head = el('div', 'head'); head.append(colored('span', 'name', (ENCH[o.id] || [o.id])[0], color), copy);
+    row.append(head, sub, where); return row;
+  });
+  const fit = Math.max(3, Math.floor((innerHeight - 410) / 88));
+  const toggle = el('button', '', state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + rows.length + ')');
+  toggle.onclick = () => { state.all = !state.all; draw(); };
+  return [el('h2', '', tr('Enchanttaa nyt')), have,
+    el('p', 'note', rows.length ? tr('Jokainen vaihtoehto on laskettu erikseen: samoja elementaaleja ei voi käyttää kahdesti.') : tr('Elementaalit eivät juuri nyt riitä mihinkään parannukseen.')),
+    ...(state.all ? rows : rows.slice(0, fit)), ...(rows.length > fit ? [toggle] : [])];
+}
+function columns(...groups) {
+  const box = el('div', 'two');
+  for (const nodes of groups) { const col = el('div'); col.append(...nodes); box.append(col); }
+  return box;
+}
 function checkView(name) {
   const hero = EV.gear.find(h => h.p === name);
-  const back = el('button', '', '← Takaisin');
+  const back = el('button', '', tr('← Takaisin'));
   back.onclick = () => { state.player = ''; draw(); };
-  if (!hero) return [back, el('p', 'note', 'Hahmon varusteita ei löydy datasta.')];
+  if (!hero) return [back, el('p', 'note', tr('Hahmon varusteita ei löydy datasta.'))];
   const level = s => hero.g[s] ? hero.g[s][0] : 0;
   const weakest = [...GEAR].sort((a, b) => level(a) - level(b)).slice(0, 4);
   const rows = weakest.map(s => {
@@ -534,16 +636,16 @@ function checkView(name) {
       const x = sources.get(d.f) || { n: 0, best: 0 }; x.n++; x.best = Math.max(x.best, d.l); sources.set(d.f, x);
     }
     const row = el('div', 'row'), sub = el('span', 'sub'), where = el('span', 'sub');
-    sub.append(el('span', '', hero.g[s] ? hero.g[s][1] + ' · ilvl ' + level(s) : 'Tyhjä slotti'));
+    sub.append(el('span', '', hero.g[s] ? hero.g[s][1] + ' · ilvl ' + level(s) : tr('Tyhjä slotti')));
     const top = [...sources].sort((a, b) => b[1].n - a[1].n || b[1].best - a[1].best).slice(0, 3);
-    for (const [source, x] of top) where.append(el('span', '', source + ': ' + x.n + ' kpl, max ilvl ' + x.best));
-    if (!top.length) where.append(el('span', '', 'Parempaa ei ole vielä nähty dropeissa.'));
+    for (const [source, x] of top) where.append(el('span', '', source + ': ' + x.n + tr(' kpl, max ilvl ') + x.best));
+    if (!top.length) where.append(el('span', '', tr('Parempaa ei ole vielä nähty dropeissa.')));
     where.style.color = '#f0cf7a';
     row.append(el('b', '', s), sub, where); return row;
   });
   const bare = GEAR.filter(s => hero.g[s] && !hero.g[s][2]);
-  return [back, el('p', 'note', 'Keskimääräinen ilvl ' + average(hero)), el('h2', '', 'Heikoimmat slotit'), ...rows,
-    el('h2', '', 'Ilman enchanttia'), el('p', 'note', bare.length ? bare.join(', ') : 'Kaikissa on enchant.')];
+  return [back, el('p', 'note', tr('Keskimääräinen ilvl ') + average(hero)), columns(enchantNow(hero), [el('h2', '', tr('Heikoimmat slotit')), ...rows,
+    el('h2', '', tr('Ilman enchanttia')), el('p', 'note', bare.length ? bare.join(', ') : tr('Kaikissa on enchant.'))])];
 }
 function mapRows() {
   const since = RANGES[state.range], map = new Map();
@@ -556,14 +658,14 @@ function mapRows() {
   });
   return [...map.values()].sort((a, b) => b.votes - a.votes || b.runs - a.runs).map((r, i) => {
     const row = el('div', 'row rank'), mid = el('div'), sub = el('span', 'sub'), loot = el('span', 'sub');
-    sub.append(el('span', '', 'Valittu ' + r.runs + ' kertaa'));
-    if (r.items.length) sub.append(el('span', '', r.items.length + ' droppia, ilvl ' + Math.min(...r.items.map(d => d.l)) + '–' + Math.max(...r.items.map(d => d.l))));
+    sub.append(el('span', '', tr('Valittu ') + r.runs + tr(' kertaa')));
+    if (r.items.length) sub.append(el('span', '', r.items.length + tr(' droppia, ilvl ') + Math.min(...r.items.map(d => d.l)) + '–' + Math.max(...r.items.map(d => d.l))));
     for (const [key, label, color] of R) {
       const n = r.items.filter(d => d.r === key).length;
       if (n) loot.append(colored('span', '', label + ' ' + Math.round(100 * n / r.items.length) + ' %', color));
     }
     mid.append(el('span', 'name', r.name), sub, loot);
-    const num = el('div', 'num', r.votes + ' '); num.append(el('small', '', 'ääntä'));
+    const num = el('div', 'num', r.votes + ' '); num.append(el('small', '', tr('ääntä')));
     row.append(el('span', 'pos', i + 1), mid, num); return row;
   });
 }
@@ -571,25 +673,31 @@ function mapRows() {
 // How old the built page is. The schedule runs every 10 minutes but is often late.
 function showAge() {
   const min = Math.floor((Date.now() - BUILT) / 6e4), stale = min >= 30;
-  const ago = min < 1 ? 'juuri nyt' : min < 60 ? min + ' min sitten' : Math.floor(min / 60) + ' h ' + (min % 60) + ' min sitten';
-  $('age').textContent = 'Päivitetty ' + ago + (stale ? ' – data voi olla vanhentunutta' : '');
+  const ago = min < 1 ? tr('juuri nyt') : min < 60 ? min + tr(' min sitten') : Math.floor(min / 60) + ' h ' + (min % 60) + tr(' min sitten');
+  $('age').textContent = tr('Päivitetty ') + ago + (stale ? tr(' – data voi olla vanhentunutta') : '');
   $('age').className = stale ? 'stale' : '';
 }
 setInterval(showAge, 30000);
 function draw() {
+  document.body.classList.toggle('solo', ['🧭 Hahmo', '💥 DPS', '🤺 Duelit', '🗺️ Mapit'].includes(state.view));
+  // These two do not use the time filter.
+  document.body.classList.toggle('notime', ['🧭 Hahmo', '💥 DPS'].includes(state.view));
+  document.body.classList.toggle('check', state.view === '🧭 Hahmo' && !!state.player);
+  language();
   showAge();
   try { sessionStorage.setItem('crh3', JSON.stringify(state)); } catch {}
   setHash();
   recap();
-  buttons($('tabs'), Object.keys(VIEWS), 'view');
+  if (!VIEWS[state.view]) state.view = '🏆 Pelaajat';
+  navigation();
   buttons($('ranges'), Object.keys(RANGES), 'range');
   const list = D.filter(d => d.t >= RANGES[state.range]);
   const q = state.who.trim().toLowerCase();
-  $('info').textContent = 'Epävirallinen · ' + list.length + ' droppia' + (list.length ? ' · ' + when(list[0].t) + ' – ' + when(list[list.length - 1].t) : '');
+  $('info').textContent = tr('Epävirallinen · ') + list.length + tr(' droppia') + (list.length ? ' · ' + when(list[0].t) + ' – ' + when(list[list.length - 1].t) : '');
 
   const [title, keyOf, note] = VIEWS[state.view];
-  $('heading').textContent = title;
-  $('note').textContent = note || '';
+  $('heading').textContent = tr(title);
+  $('note').textContent = tr(note || '');
   if (state.player && state.view === '🧭 Hahmo') {
     $('heading').textContent = state.player;
     $('note').textContent = '';
@@ -605,39 +713,39 @@ function draw() {
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 66));
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + byPlayer((state.view === '🔥 Alttari' ? EV.altar : EV.enchants).filter(x => x.t >= RANGES[state.range] && x.p.toLowerCase().includes(q))).length + ' pelaajaa)';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + byPlayer((state.view === '🔥 Alttari' ? EV.altar : EV.enchants).filter(x => x.t >= RANGES[state.range] && x.p.toLowerCase().includes(q))).length + tr(' pelaajaa)');
   } else if (state.view === '📊 Chartit') {
     const rows = heatRows(list);
-    $('list').replaceChildren(...race(list), el('h2', '', 'Mistä harvinaiset tulevat'),
-      el('p', 'note', 'Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ' + heatMin(list) + ' droppia, järjestys: Mythic + Unique.'));
+    $('list').replaceChildren(...race(list), el('h2', '', tr('Mistä harvinaiset tulevat')),
+      el('p', 'note', tr('Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ') + heatMin(list) + tr(' droppia, järjestys: Mythic + Unique.')));
     const n = Math.max(4, Math.floor((innerHeight - $('list').getBoundingClientRect().bottom - 90) / 24));
     $('list').append(heatmap(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rows.length + ')';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + rows.length + ')';
   } else if (state.view === '🤺 Duelit' || state.view === '💥 DPS') {
     const rows = state.view === '💥 DPS' ? combatRows(q) : duelRows(q);
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 90) / 52));
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + (rows.length - 1) + ' pelaajaa)';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + (rows.length - 1) + tr(' pelaajaa)');
   } else if (state.view === '🧭 Hahmo' || state.view === '🗺️ Mapit') {
     const rows = state.view === '🧭 Hahmo' ? heroRows(q) : mapRows();
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / (state.view === '🧭 Hahmo' ? 52 : 72)));
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rows.length + ')';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + rows.length + ')';
   } else if (state.view === '🧩 Setit') {
     const rows = setRows(q);
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 60));
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)).map(setRow));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rows.length + ')';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + rows.length + ')';
   } else if (!keyOf) {
     const rare = list.filter(d => (d.r === 'unique' || d.e || d.s === 'pet') && (!q || d.p.toLowerCase().includes(q))).reverse();
     const n = Math.max(4, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 62));
     $('list').replaceChildren(...(state.all ? rare : rare.slice(0, n)).map(dropRow));
     $('more').hidden = rare.length <= n;
-    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rare.length + ')';
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + rare.length + ')';
   } else {
   const map = new Map();
   for (const d of list) { const k = keyOf(d); if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
@@ -645,22 +753,22 @@ function draw() {
   const players = rolls || luck || state.view === '🏆 Pelaajat';
   const bossShare = state.view === '📈 Mythic %', repeats = state.view === '🔁 Toistot';
   let ranked = [...map].map(([name, items]) => {
-    const r = { name, items, score: items.length, value: items.length, unit: 'droppia' };
+    const r = { name, items, score: items.length, value: items.length, unit: tr('droppia') };
     if (rolls) {
       const v = items.filter(d => d.o).map(d => d.o);
       r.score = v.length < 10 ? null : v.reduce((x, y) => x + y, 0) / v.length;
-      if (r.score !== null) Object.assign(r, { value: r.score.toFixed(1), unit: 'ka.', extra: ['Paras ' + Math.max(...v), v.length + ' rollia'] });
+      if (r.score !== null) Object.assign(r, { value: r.score.toFixed(1), unit: tr('ka.'), extra: [tr('Paras ') + Math.max(...v), v.length + tr(' rollia')] });
     }
     if (luck) {
       const n = items.filter(isTop).length, lastTop = items.map(isTop).lastIndexOf(true);
       r.score = items.length < 10 ? null : n / items.length;
-      if (r.score !== null) Object.assign(r, { value: Math.round(100 * r.score), unit: '%', extra: [n + ' / ' + items.length + ' droppia',
-        lastTop < 0 ? 'ei yhtään Mythicia' : (items.length - 1 - lastTop) + ' droppia viimeisimmän jälkeen'] });
+      if (r.score !== null) Object.assign(r, { value: Math.round(100 * r.score), unit: '%', extra: [n + ' / ' + items.length + tr(' droppia'),
+        lastTop < 0 ? tr('ei yhtään Mythicia') : (items.length - 1 - lastTop) + tr(' droppia viimeisimmän jälkeen')] });
     }
     if (bossShare) {
       const n = items.filter(isTop).length;
       r.score = items.length < 10 ? null : n / items.length;
-      if (r.score !== null) Object.assign(r, { value: Math.round(100 * r.score), unit: '%', extra: [n + ' / ' + items.length + ' droppia'] });
+      if (r.score !== null) Object.assign(r, { value: Math.round(100 * r.score), unit: '%', extra: [n + ' / ' + items.length + tr(' droppia')] });
     }
     if (repeats) {
       const [player, item] = name.split('\\n');
@@ -687,13 +795,13 @@ function draw() {
     const player = r.player || (players ? r.name : '');
     if (player) {
       row.tabIndex = 0; row.setAttribute('role', 'button'); row.style.cursor = 'pointer';
-      row.onclick = () => { state.player = player; draw(); };
+      row.onclick = () => { state.player = player; state.all = false; draw(); };
       row.onkeydown = e => { if (e.key === 'Enter') row.click(); };
     }
     return row;
   }));
   $('more').hidden = ranked.length <= fit;
-  $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + ranked.length + ')';
+  $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + ranked.length + ')';
   }
 
   const recent = list.filter(d => state.player ? d.p === state.player : !q || d.p.toLowerCase().includes(q)).slice(-Math.max(3, Math.min(10, Math.floor((innerHeight - 370) / 68)))).reverse();
@@ -710,7 +818,7 @@ function draw() {
     const col = el('div'), n = items.filter(isTop).length, hi = el('i'), lo = el('i');
     hi.style.cssText = 'background:#ff3b5c;height:' + 100 * n / max + '%';
     lo.style.cssText = 'background:#f0cf7a;height:' + 100 * (items.length - n) / max + '%';
-    col.title = when(h * 36e5) + ': ' + items.length + ' droppia, ' + n + ' Mythic/Unique';
+    col.title = when(h * 36e5) + ': ' + items.length + tr(' droppia') + ', ' + n + ' Mythic/Unique';
     col.append(hi, lo); return col;
   }));
   $('axis').replaceChildren(...(shown.length ? [el('span', '', when(shown[0][0] * 36e5)), el('span', '', 'max ' + max + ' / h'), el('span', '', when(shown[shown.length - 1][0] * 36e5))] : []));

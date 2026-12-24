@@ -28,7 +28,7 @@ const seen = new Map((existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : 
 let pos = 0, previous = new Set(), gaps = 0;
 // The log and the items are also only the current state, so they are collected from every revision too.
 const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Map();
-let chars = {};
+let chars = {}, known = {};
 while (pos < out.length) {
   const eol = out.indexOf(10, pos);
   const header = out.toString('utf8', pos, eol);
@@ -47,6 +47,7 @@ while (pos < out.length) {
   // Per hero in a world boss fight: [damage, healing, damage taken, tries, seconds, ...]. The newest copy of each boss wins.
   if (data.world?.c) worlds.set(data.world.born, data.world.c);
   chars = data.chars ?? chars;
+  known = data.ench?.known ?? known;
   for (const [login, c] of Object.entries(data.chars ?? {})) {
     for (const item of [...Object.values(c.gear ?? {}), ...(c.bag ?? [])]) {
       if (!item?.ench) continue;
@@ -88,8 +89,8 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
 }
 // What each hero wears now: slot -> [item level, name, has an enchant].
 const gear = Object.entries(chars).map(([login, c]) => ({
-  p: c.name ?? login, c: c.cls,
-  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl, i.name, i.ench ? 1 : 0]])),
+  p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl, i.name, i.ench ?? '', i.id, i.slot]])),
 }));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};
@@ -105,7 +106,7 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 writeFileSync(EVENTS, JSON.stringify({
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
-  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, gear,
+  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, gear, known: Object.keys(known),
 }, null, 1));
 
 const table = field => {
