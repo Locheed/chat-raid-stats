@@ -58,10 +58,15 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .bar i{display:block;height:8px;border-radius:2px}
 .bar em{font-style:normal;text-align:right}
 #more{margin-top:8px;width:100%}
-@media (max-width:1050px){.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
+.recap{max-width:920px;margin:10px auto 0;padding:8px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.recap b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recap span{display:block;color:var(--mut2);font-size:11.5px}
+.share{margin-left:6px}
+@media (max-width:1050px){.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
 </style></head><body>
 <header><h1>Chat Raiders: drop-tilastot</h1><p id="info"></p></header>
 <nav id="tabs"></nav>
+<section class="card recap" id="recap" aria-label="Viime session yhteenveto"></section>
 <div class="page">
   <div class="col">
     <section class="card"><input id="who" placeholder="Hae Twitch-nimellä" aria-label="Hae Twitch-nimellä"><div class="seg" id="ranges"></div></section>
@@ -123,6 +128,70 @@ function dropRow(d) {
   sub.append(colored('b', '', d.p, (CLASS[d.c] || [0, '#fff'])[1]), document.createTextNode((d.o ? ' · 🎲 ' + d.o : '') + ' · ' + d.f + ' · ilvl ' + d.l + ' · ' + when(d.t)));
   txt.append(colored('span', 'name', d.n, color), sub); row.append(icon, txt); return row;
 }
+// Sessions are runs of drops with no break of 3 hours or more.
+const SESSIONS = [];
+for (const d of D) {
+  const current = SESSIONS[SESSIONS.length - 1];
+  if (current && d.t - current[current.length - 1].t <= 3 * 36e5) current.push(d);
+  else SESSIONS.push([d]);
+}
+
+// Summary of the latest session, compared with the one before it. Ignores the time filter.
+function recap() {
+  const now = SESSIONS[SESSIONS.length - 1], before = SESSIONS[SESSIONS.length - 2];
+  if (!now) return;
+  const leader = items => {
+    const n = new Map();
+    for (const d of items) n.set(d.p, (n.get(d.p) || 0) + 1);
+    const max = Math.max(0, ...n.values());
+    return { max, names: [...n].filter(x => x[1] === max).map(x => x[0]) };
+  };
+  const joined = l => l.names.slice(0, 2).join(', ') + (l.names.length > 2 ? ' +' + (l.names.length - 2) : '');
+  const tops = now.filter(isTop), all = leader(now), rare = leader(tops);
+  const rank = d => R.findIndex(r => r[0] === d.r);
+  const best = [...now].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t)[0];
+  const tile = (label, value, detail, color) => {
+    const box = el('div'), strong = colored('b', '', value, color || '#f3e9d2');
+    strong.title = value;
+    box.append(el('span', '', label), strong, el('span', '', detail));
+    return box;
+  };
+  const versus = before ? ' · edellinen ' + before.length + ' / ' + before.filter(isTop).length : '';
+  $('recap').replaceChildren(
+    tile('Viime sessio ' + when(now[0].t), now.length + ' droppia', tops.length + ' Mythic/Unique' + versus),
+    tile('Eniten droppeja', joined(all), all.max + ' droppia'),
+    tile('Eniten Mythic/Unique', rare.max ? joined(rare) : '–', rare.max + ' kpl'),
+    tile('Session paras itemi', best.n, best.p + ' · ilvl ' + best.l, R[rank(best)][2]),
+  );
+}
+
+// A player's view has its own address, #p-<name>, so it can be shared.
+const PAGES_URL = 'https://locheed.github.io/chat-raid-stats/';
+const inClaude = /claude/.test(location.hostname);
+function setHash() {
+  const hash = state.player ? '#p-' + encodeURIComponent(state.player) : '';
+  if (location.hash === hash) return;
+  try { history.replaceState(null, '', hash || location.pathname + location.search); } catch {}
+}
+function readHash() {
+  if (!location.hash.startsWith('#p-')) return;
+  let name = '';
+  try { name = decodeURIComponent(location.hash.slice(3)).toLowerCase(); } catch { return; }
+  const found = D.find(d => d.p.toLowerCase() === name);
+  if (!found || found.p === state.player) return;
+  // A shared link shows the whole season, so the player is never empty.
+  Object.assign(state, { view: '🏆 Pelaajat', range: 'Koko kausi', player: found.p, who: '', all: false });
+}
+function shareButton(name) {
+  const b = el('button', 'share', 'Kopioi linkki');
+  const base = inClaude || location.protocol === 'file:' ? PAGES_URL : location.href.split('#')[0];
+  const url = base + '#p-' + encodeURIComponent(name);
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Kopioitu'; }
+    catch { b.replaceWith(el('p', 'note', url)); }
+  };
+  return b;
+}
 function playerView(name, list) {
   const items = list.filter(d => d.p === name);
   const back = el('button', '', '← Takaisin');
@@ -141,12 +210,15 @@ function playerView(name, list) {
   }
   const rank = d => R.findIndex(r => r[0] === d.r);
   const best = [...items].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t);
-  return [back, el('p', 'note', items.length + ' droppia valitulta ajalta'), rar,
+  const actions = el('div'); actions.append(back, shareButton(name));
+  return [actions, el('p', 'note', items.length + ' droppia valitulta ajalta'), rar,
     line('Classit', d => (CLASS[d.c] || [d.c])[0], 9), line('Slotit', d => d.s, 12), line('Bossit', d => d.f || 'Muu', 6),
-    el('h2', '', 'Parhaat itemit'), ...best.slice(0, Math.max(3, Math.floor((innerHeight - 560) / 62))).map(dropRow)];
+    el('h2', '', 'Parhaat itemit'), ...best.slice(0, Math.max(3, Math.floor((innerHeight - 640) / 62))).map(dropRow)];
 }
 function draw() {
   try { sessionStorage.setItem('crh3', JSON.stringify(state)); } catch {}
+  setHash();
+  recap();
   buttons($('tabs'), Object.keys(VIEWS), 'view');
   buttons($('ranges'), Object.keys(RANGES), 'range');
   const list = D.filter(d => d.t >= RANGES[state.range]);
@@ -225,7 +297,7 @@ function draw() {
   $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + ranked.length + ')';
   }
 
-  const recent = list.filter(d => state.player ? d.p === state.player : !q || d.p.toLowerCase().includes(q)).slice(-Math.max(3, Math.min(10, Math.floor((innerHeight - 290) / 68)))).reverse();
+  const recent = list.filter(d => state.player ? d.p === state.player : !q || d.p.toLowerCase().includes(q)).slice(-Math.max(3, Math.min(10, Math.floor((innerHeight - 370) / 68)))).reverse();
   $('latest').replaceChildren(...recent.map(dropRow));
 
   const rar = R.map(([key, label, color]) => [label, list.filter(d => d.r === key).length, color]);
@@ -246,16 +318,18 @@ function draw() {
 
   // Rarest first, then highest item level, then newest.
   const rank = d => R.findIndex(r => r[0] === d.r);
-  const best = [...list].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t).slice(0, innerHeight > 800 ? 4 : 3);
+  const best = [...list].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t).slice(0, innerHeight > 950 ? 4 : 3);
   $('best').replaceChildren(...best.map(dropRow));
 }
 $('more').onclick = () => { state.all = !state.all; draw(); };
+readHash();
+addEventListener('hashchange', () => { readHash(); draw(); });
 $('who').value = state.who;
 $('who').oninput = e => { state.who = e.target.value; state.player = ''; draw(); };
 addEventListener('resize', draw);
 draw();
-// From disk (watch.mjs) or GitHub Pages (scheduled build): reload to pick up the rebuilt file.
-if (location.protocol === 'file:' || location.hostname.endsWith('.github.io')) setTimeout(() => location.reload(), 60000);
+// Reload to pick up the rebuilt file, except in the Claude artifact, which is a fixed snapshot.
+if (!inClaude) setTimeout(() => location.reload(), 60000);
 </script></body></html>`;
 
 writeFileSync('stats.html', html);
