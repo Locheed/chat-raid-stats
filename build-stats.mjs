@@ -74,6 +74,10 @@ header h1{font-size:30px;letter-spacing:1px}
 #lang svg{width:26px;height:17px}
 header p{margin:0;color:var(--mut2);font-size:12px}
 #age.stale{color:#ff9a2e;font-weight:700}
+/* Everything that opens a player's view lights up under the pointer. */
+[role=button]{cursor:pointer;transition:background .12s}
+.row[role=button]:hover,.row[role=button]:focus-visible{background:rgba(240,207,122,.12)}
+[role=button]:hover .name,[role=button]:focus-visible .name,b[role=button]:hover,b[role=button]:focus-visible,span[role=button]:hover,span[role=button]:focus-visible{text-decoration:underline;text-underline-offset:2px}
 button{font:inherit;cursor:pointer;color:#fff;background:var(--btn);border:1px solid var(--edge);border-radius:5px;padding:4px 10px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 nav{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding:8px 6px 0;border-bottom:2px solid var(--edge2)}
@@ -258,7 +262,7 @@ function dropRow(d) {
   const color = (R.find(r => r[0] === d.r) || R[0])[2];
   const row = el('div', 'row drop'), icon = el('div', 'icon', d.i), txt = el('div'), sub = el('span', 'sub');
   icon.style.borderColor = color; icon.title = 'Item level ' + d.l;
-  sub.append(colored('b', '', d.p, (CLASS[d.c] || [0, '#fff'])[1]), document.createTextNode((d.o ? ' · 🎲 ' + d.o : '') + ' · ' + d.f + ' · ilvl ' + d.l + ' · ' + when(d.t)));
+  sub.append(opens(colored('b', '', d.p, (CLASS[d.c] || [0, '#fff'])[1]), d.p), document.createTextNode((d.o ? ' · 🎲 ' + d.o : '') + ' · ' + d.f + ' · ilvl ' + d.l + ' · ' + when(d.t)));
   txt.append(colored('span', 'name', d.n, color), sub); row.append(icon, txt); return row;
 }
 // Sessions are runs of drops with no break of 3 hours or more.
