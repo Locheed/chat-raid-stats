@@ -109,6 +109,8 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   }
   raids.push({ t, end, name, ok, room, boss, secs, who: m[1].split(',').map(n => n.trim()) });
 }
+// Mounts belong to the player, so every hero of theirs has them.
+const mounts = Object.entries(chars).map(([login, c]) => ({ p: c.name ?? login, own: c.mounts ?? [], ride: c.mount ?? '' }));
 // Items saved before levels were stored get theirs from their power, as the game does it.
 const WEIGHT = { shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // What each hero wears now: slot -> [item level, name, has an enchant].
@@ -130,7 +132,7 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 writeFileSync(EVENTS, JSON.stringify({
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
-  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, gear, known: Object.keys(known),
+  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
 }, null, 1));
 
 const table = field => {
