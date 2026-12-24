@@ -192,7 +192,13 @@ for (let i = D.length - 1; i > 0; i--) if (D[i].t - D[i - 1].t > 3 * 36e5) { sta
 const RANGES = { 'Koko kausi': 0, 'Viime sessio': start, 'Viimeiset 2 h': last - 2 * 36e5 };
 const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '', metric: 'DPS', fair: 'Classit', lang: 'en' };
 // Remember the selection over reloads; storage may be unavailable.
-try { Object.assign(state, JSON.parse(sessionStorage.getItem('crh3') || '{}')); } catch {}
+try {
+  const saved = JSON.parse(sessionStorage.getItem('crh3') || '{}');
+  // The time range survives only the automatic reload; opening the page starts from the last session.
+  if (!sessionStorage.getItem('crh-auto')) delete saved.range;
+  sessionStorage.removeItem('crh-auto');
+  Object.assign(state, saved);
+} catch {}
 const $ = id => document.getElementById(id);
 try { state.lang = localStorage.getItem('crh-lang') || state.lang; } catch {}
 // The Finnish text is the key; EN holds the English for it.
@@ -891,7 +897,10 @@ $('who').oninput = e => { state.who = e.target.value; state.player = ''; draw();
 addEventListener('resize', draw);
 draw();
 // Reload to pick up the rebuilt file, except in the Claude artifact, which is a fixed snapshot.
-if (!inClaude) setTimeout(() => location.reload(), 60000);
+if (!inClaude) setTimeout(() => {
+  try { sessionStorage.setItem('crh-auto', '1'); } catch {}
+  location.reload();
+}, 60000);
 </script></body></html>`;
 
 writeFileSync('stats.html', html);
