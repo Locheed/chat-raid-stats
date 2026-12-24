@@ -97,9 +97,9 @@ const last = D.length ? D[D.length - 1].t : 0;
 let start = D.length ? D[0].t : 0;
 for (let i = D.length - 1; i > 0; i--) if (D[i].t - D[i - 1].t > 3 * 36e5) { start = D[i].t; break; }
 const RANGES = { 'Koko kausi': 0, 'Viime sessio': start, 'Viimeiset 2 h': last - 2 * 36e5 };
-const state = { view: '🏆 Pelaajat', range: 'Koko kausi', all: false, who: '', player: '' };
+const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '' };
 // Remember the selection over reloads; storage may be unavailable.
-try { Object.assign(state, JSON.parse(sessionStorage.getItem('crh2') || '{}')); } catch {}
+try { Object.assign(state, JSON.parse(sessionStorage.getItem('crh3') || '{}')); } catch {}
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const colored = (tag, cls, text, color) => { const e = el(tag, cls, text); e.style.color = color; return e; };
@@ -146,7 +146,7 @@ function playerView(name, list) {
     el('h2', '', 'Parhaat itemit'), ...best.slice(0, Math.max(3, Math.floor((innerHeight - 560) / 62))).map(dropRow)];
 }
 function draw() {
-  try { sessionStorage.setItem('crh2', JSON.stringify(state)); } catch {}
+  try { sessionStorage.setItem('crh3', JSON.stringify(state)); } catch {}
   buttons($('tabs'), Object.keys(VIEWS), 'view');
   buttons($('ranges'), Object.keys(RANGES), 'range');
   const list = D.filter(d => d.t >= RANGES[state.range]);
