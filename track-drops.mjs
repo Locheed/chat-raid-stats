@@ -87,18 +87,34 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   if ((m = text.match(/^(\S+) votes for (.+ \(.+\))\.$/))) votes.push({ t, p: m[1], m: m[2] });
   else if ((m = text.match(/Chat chose (.+ \(.+\)) with \d+ votes?\./))) chosen.push({ t, m: m[1] });
 }
+// The last boss of each raid; its death is the only sign in the log of a clear.
+const FINAL = { 'Harrowfield Farm': 'Harrowjack', 'Wyrmhollow Keep': 'Dravaxis', 'The Cathedral of Vaelmont': "Vael'Sorrow" };
 // Who was in each raid, from the line that names everyone entering. A raid ends at the next map pick, at most 20 min later.
 const raids = [];
 for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   const m = text.match(/^⚔️ (.+?) enter (.+?)\. /);
   if (!m) continue;
   const next = chosen.find(c => c.t > t);
-  raids.push({ t, end: Math.min(next?.t ?? Infinity, t + 20 * 60000), who: m[1].split(',').map(n => n.trim()) });
+  const end = Math.min(next?.t ?? Infinity, t + 20 * 60000), name = m[2];
+  // ok stays null when neither the last boss nor a wipe shows in the log.
+  let ok = null, room = 0, secs = 0, boss = '';
+  for (const line of [...logs.values()].sort((a, b) => a.t - b.t)) {
+    if (line.t <= t || line.t > end) continue;
+    // Each boss is introduced by its weakness line, so the newest one is the boss being fought.
+    const met = line.text.match(/^(.+?) is weak to /);
+    if (met && ok === null) boss = met[1];
+    const wipe = line.text.match(/^💀 The raid wiped in (.+?) \(room (\d+) of \d+\)/);
+    if (wipe?.[1] === name) { ok = false; room = +wipe[2]; }
+    else if (FINAL[name] && line.text.startsWith(`💧 ${FINAL[name]} leaves elementals`)) { ok = true; secs = Math.round((line.t - t) / 1000); }
+  }
+  raids.push({ t, end, name, ok, room, boss, secs, who: m[1].split(',').map(n => n.trim()) });
 }
+// Items saved before levels were stored get theirs from their power, as the game does it.
+const WEIGHT = { shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // What each hero wears now: slot -> [item level, name, has an enchant].
 const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
-  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl, i.name, i.ench ?? '', i.id, i.slot]])),
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl || Math.max(1, Math.round((i.power || 0) / (WEIGHT[i.slot] || 1))), i.name, i.ench ?? '', i.id, i.slot]])),
 }));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};
