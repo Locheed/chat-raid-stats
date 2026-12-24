@@ -10,6 +10,7 @@ const BRANCH = 'chat-raid-data';
 const FILE = 'characters-season1.json';
 const DIR = 'crh-data.git';
 const OUT = 'drops.json';
+const EVENTS = 'events.json';   // altar results and enchants
 
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 2 ** 31 - 1 });
 
@@ -25,6 +26,8 @@ const key = d => `${d.t}|${d.login}|${d.item.name}`;
 const seen = new Map((existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : []).map(d => [key(d), d]));
 
 let pos = 0, previous = new Set(), gaps = 0;
+// The log and the items are also only the current state, so they are collected from every revision too.
+const logs = new Map(), enchants = new Map();
 while (pos < out.length) {
   const eol = out.indexOf(10, pos);
   const header = out.toString('utf8', pos, eol);
@@ -33,8 +36,20 @@ while (pos < out.length) {
   const size = Number(header.split(' ')[2]);
   const body = out.toString('utf8', pos, pos + size);
   pos += size + 1;
-  let drops;
-  try { drops = (JSON.parse(body).drops ?? []).filter(d => d?.item); } catch { continue; }
+  let data;
+  try { data = JSON.parse(body); } catch { continue; }
+  for (const entry of data.log ?? []) {
+    const text = entry.p.map(x => (typeof x === 'string' ? x : x[0])).join('');
+    logs.set(`${entry.t}|${text}`, { t: entry.t, text });
+  }
+  for (const [login, c] of Object.entries(data.chars ?? {})) {
+    for (const item of [...Object.values(c.gear ?? {}), ...(c.bag ?? [])]) {
+      if (!item?.ench) continue;
+      enchants.set(`${login}|${item.id}|${item.ench}|${item.enchAt}`,
+        { t: item.enchAt, p: c.name ?? login, e: item.ench, n: item.name, s: item.slot });
+    }
+  }
+  const drops = (data.drops ?? []).filter(d => d?.item);
   if (!drops.length) continue;
   // A full list sharing nothing with the previous one means drops may have been missed.
   if (drops.length >= 10 && previous.size && !drops.some(d => previous.has(key(d)))) gaps++;
@@ -44,6 +59,22 @@ while (pos < out.length) {
 
 const all = [...seen.values()].sort((a, b) => a.t - b.t);
 writeFileSync(OUT, JSON.stringify(all, null, 1));
+
+// An altar use is two or three log lines: the offering, the result, and the effect if it came out corrupted.
+const altar = [], waiting = new Map();
+for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
+  let m;
+  if ((m = text.match(/^(\S+) lays three (\w+) items on the altar/))) {
+    if (!waiting.has(m[1])) waiting.set(m[1], []);
+    waiting.get(m[1]).push(m[2].toLowerCase());
+  } else if ((m = text.match(/burn away, and (.+?) rises from the ashes for (.+?) \((\w+) .*?item level (\d+)\)/))) {
+    altar.push({ t, p: m[2], from: waiting.get(m[2])?.shift() ?? '', r: m[3].toLowerCase(), n: m[1], l: Number(m[4]), cor: m[1].startsWith('Corrupted '), effect: '' });
+  } else if ((m = text.match(/Corrupted! Something got into the fire\. (.+)$/))) {
+    const item = altar.findLast(a => a.cor && !a.effect);
+    if (item) item.effect = m[1];
+  }
+}
+writeFileSync(EVENTS, JSON.stringify({ altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t) }, null, 1));
 
 const table = field => {
   const rows = {};
