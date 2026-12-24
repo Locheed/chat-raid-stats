@@ -39,7 +39,7 @@ const html = `<!DOCTYPE html>
 <html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raiders: drop-tilastot</title>
-<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants, repeated items charts of the leaders' race and rarity by source, duel records, and damage, healing and damage taken; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
+<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants, repeated items charts of the leaders' race and rarity by source, duel records, damage, healing and damage taken, a gear check for each hero, and map votes with their loot; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
 <style>
 /* Colours and fonts follow the game page's default "tavern" theme and "classic" font. */
 :root{color-scheme:dark;--bg:#14100c;--bg2:#2b2118;--edge:#b8923f;--edge2:#6d5a2f;--edge3:#5b4a2c;--gold:#f0cf7a;--on-gold:#1a130b;--fg:#f3e9d2;--mut:#d8c9a8;--mut2:#a8997a;--btn:#5a4520;--btn3:#2a2118;--head:Georgia,"Palatino Linotype",serif}
@@ -95,7 +95,7 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .heat th{font-weight:400;color:var(--mut);text-align:center;overflow:hidden}
 .heat th:first-child{text-align:left;white-space:nowrap;text-overflow:ellipsis}
 .heat td{text-align:center;height:22px;border-radius:3px}
-@media (max-width:1450px){nav button{font-size:12px;padding:6px 7px}}
+@media (max-width:1750px){nav button{font-size:12px;padding:6px 7px}}
 @media (max-width:1050px){.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
 </style></head><body>
 <header><h1>Chat Raiders: drop-tilastot</h1><p><span id="info"></span> · <span id="age"></span></p></header>
@@ -138,6 +138,8 @@ const VIEWS = {
   '✨ Enchantit': ['Enchantit', null, 'Enchantit, jotka ovat näkyneet jonkun itemissä.'],
   '🤺 Duelit': ['Duelit', null, 'Voitot ja tappiot valitulta ajalta.'],
   '💥 DPS': ['DPS, healing ja damage taken', null, 'Per sekunti maailmanboss-taisteluista, vähintään 5 min taisteluaikaa. Aikasuodatin ei vaikuta. Damage taken on tulkinta datasta.'],
+  '🧭 Hahmo': ['Hahmotarkistus', null, 'Valitse pelaaja. Näet heikoimmat slotit, puuttuvat enchantit ja mistä niihin on pudonnut parempaa.'],
+  '🗺️ Mapit': ['Mappien äänet ja loot', null, 'Loot = dropit mapin valinnasta seuraavaan valintaan, enintään 20 min.'],
   '🧩 Setit': ['Settien keräily', null, 'Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.'],
   '📊 Chartit': ['Kärjen kisa', null, 'Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.'],
   '🔁 Toistot': ['Sama itemi useammin kuin kerran', d => d.p + '\\n' + d.n, 'Sama pelaaja ja sama itemin nimi. Statsit voivat erota.'],
@@ -330,7 +332,9 @@ function playerView(name, list) {
   }
   const rank = d => R.findIndex(r => r[0] === d.r);
   const best = [...items].sort((a, b) => rank(b) - rank(a) || b.l - a.l || b.t - a.t);
-  const actions = el('div'); actions.append(back, shareButton(name));
+  const check = el('button', 'share', 'Hahmotarkistus');
+  check.onclick = () => { state.view = '🧭 Hahmo'; draw(); };
+  const actions = el('div'); actions.append(back, shareButton(name), check);
   return [actions, el('p', 'note', items.length + ' droppia valitulta ajalta'), rar,
     line('Classit', d => (CLASS[d.c] || [d.c])[0], 9), line('Slotit', d => d.s, 12), line('Bossit', d => d.f || 'Muu', 6),
     el('b', '', 'Kehityskäyrä (korkein saatu ilvl, koko kausi)'), curve(name),
@@ -504,6 +508,66 @@ function combatRows(q) {
   return [picker, ...rows];
 }
 
+// Gear slots in the game; the two ring slots take the same items. Pets and special items are left out.
+const GEAR = ['weapon', 'head', 'shoulders', 'back', 'chest', 'gloves', 'belt', 'legs', 'ring1', 'ring2', 'trinket'];
+const average = h => Math.round(GEAR.reduce((sum, s) => sum + (h.g[s] ? h.g[s][0] : 0), 0) / GEAR.length);
+function heroRows(q) {
+  return [...EV.gear].sort((a, b) => average(b) - average(a)).map((h, i) => ({ ...h, pos: i + 1 }))
+    .filter(h => !q || h.p.toLowerCase().includes(q)).map(h => {
+      const bare = GEAR.filter(s => h.g[s] && !h.g[s][2]).length;
+      const row = statRow(h.pos, h.p, [el('span', '', (CLASS[h.c] || [h.c])[0]), el('span', '', bare + ' itemiä ilman enchanttia')], average(h), 'ilvl ka.');
+      return opens(row, h.p);
+    });
+}
+function checkView(name) {
+  const hero = EV.gear.find(h => h.p === name);
+  const back = el('button', '', '← Takaisin');
+  back.onclick = () => { state.player = ''; draw(); };
+  if (!hero) return [back, el('p', 'note', 'Hahmon varusteita ei löydy datasta.')];
+  const level = s => hero.g[s] ? hero.g[s][0] : 0;
+  const weakest = [...GEAR].sort((a, b) => level(a) - level(b)).slice(0, 4);
+  const rows = weakest.map(s => {
+    const slot = s.replace(/[12]$/, ''), sources = new Map();
+    // Drops of this slot that the class can use and that beat the worn item.
+    for (const d of D) {
+      if (d.s !== slot || d.l <= level(s) || !d.g.includes(hero.c) || !d.f) continue;
+      const x = sources.get(d.f) || { n: 0, best: 0 }; x.n++; x.best = Math.max(x.best, d.l); sources.set(d.f, x);
+    }
+    const row = el('div', 'row'), sub = el('span', 'sub'), where = el('span', 'sub');
+    sub.append(el('span', '', hero.g[s] ? hero.g[s][1] + ' · ilvl ' + level(s) : 'Tyhjä slotti'));
+    const top = [...sources].sort((a, b) => b[1].n - a[1].n || b[1].best - a[1].best).slice(0, 3);
+    for (const [source, x] of top) where.append(el('span', '', source + ': ' + x.n + ' kpl, max ilvl ' + x.best));
+    if (!top.length) where.append(el('span', '', 'Parempaa ei ole vielä nähty dropeissa.'));
+    where.style.color = '#f0cf7a';
+    row.append(el('b', '', s), sub, where); return row;
+  });
+  const bare = GEAR.filter(s => hero.g[s] && !hero.g[s][2]);
+  return [back, el('p', 'note', 'Keskimääräinen ilvl ' + average(hero)), el('h2', '', 'Heikoimmat slotit'), ...rows,
+    el('h2', '', 'Ilman enchanttia'), el('p', 'note', bare.length ? bare.join(', ') : 'Kaikissa on enchant.')];
+}
+function mapRows() {
+  const since = RANGES[state.range], map = new Map();
+  const get = name => { if (!map.has(name)) map.set(name, { name, votes: 0, runs: 0, items: [] }); return map.get(name); };
+  for (const v of EV.votes) if (v.t >= since) get(v.m).votes++;
+  EV.chosen.forEach((c, i) => {
+    if (c.t < since) return;
+    const end = Math.min(EV.chosen[i + 1] ? EV.chosen[i + 1].t : Infinity, c.t + 20 * 6e4);
+    const r = get(c.m); r.runs++; r.items.push(...D.filter(d => d.t > c.t && d.t <= end));
+  });
+  return [...map.values()].sort((a, b) => b.votes - a.votes || b.runs - a.runs).map((r, i) => {
+    const row = el('div', 'row rank'), mid = el('div'), sub = el('span', 'sub'), loot = el('span', 'sub');
+    sub.append(el('span', '', 'Valittu ' + r.runs + ' kertaa'));
+    if (r.items.length) sub.append(el('span', '', r.items.length + ' droppia, ilvl ' + Math.min(...r.items.map(d => d.l)) + '–' + Math.max(...r.items.map(d => d.l))));
+    for (const [key, label, color] of R) {
+      const n = r.items.filter(d => d.r === key).length;
+      if (n) loot.append(colored('span', '', label + ' ' + Math.round(100 * n / r.items.length) + ' %', color));
+    }
+    mid.append(el('span', 'name', r.name), sub, loot);
+    const num = el('div', 'num', r.votes + ' '); num.append(el('small', '', 'ääntä'));
+    row.append(el('span', 'pos', i + 1), mid, num); return row;
+  });
+}
+
 // How old the built page is. The schedule runs every 10 minutes but is often late.
 function showAge() {
   const min = Math.floor((Date.now() - BUILT) / 6e4), stale = min >= 30;
@@ -526,7 +590,12 @@ function draw() {
   const [title, keyOf, note] = VIEWS[state.view];
   $('heading').textContent = title;
   $('note').textContent = note || '';
-  if (state.player) {
+  if (state.player && state.view === '🧭 Hahmo') {
+    $('heading').textContent = state.player;
+    $('note').textContent = '';
+    $('list').replaceChildren(...checkView(state.player));
+    $('more').hidden = true;
+  } else if (state.player) {
     $('heading').textContent = state.player;
     $('note').textContent = '';
     $('list').replaceChildren(...playerView(state.player, list));
@@ -551,6 +620,12 @@ function draw() {
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
     $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + (rows.length - 1) + ' pelaajaa)';
+  } else if (state.view === '🧭 Hahmo' || state.view === '🗺️ Mapit') {
+    const rows = state.view === '🧭 Hahmo' ? heroRows(q) : mapRows();
+    const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / (state.view === '🧭 Hahmo' ? 52 : 72)));
+    $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
+    $('more').hidden = rows.length <= n;
+    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rows.length + ')';
   } else if (state.view === '🧩 Setit') {
     const rows = setRows(q);
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 60));

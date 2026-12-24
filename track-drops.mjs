@@ -79,6 +79,18 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
     if (item) item.effect = m[1];
   }
 }
+// Map votes, and which map was chosen when.
+const votes = [], chosen = [];
+for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
+  let m;
+  if ((m = text.match(/^(\S+) votes for (.+ \(.+\))\.$/))) votes.push({ t, p: m[1], m: m[2] });
+  else if ((m = text.match(/Chat chose (.+ \(.+\)) with \d+ votes?\./))) chosen.push({ t, m: m[1] });
+}
+// What each hero wears now: slot -> [item level, name, has an enchant].
+const gear = Object.entries(chars).map(([login, c]) => ({
+  p: c.name ?? login, c: c.cls,
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl, i.name, i.ench ? 1 : 0]])),
+}));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};
 for (const heroes of worlds.values()) {
@@ -93,7 +105,7 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 writeFileSync(EVENTS, JSON.stringify({
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
-  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat,
+  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, gear,
 }, null, 1));
 
 const table = field => {
