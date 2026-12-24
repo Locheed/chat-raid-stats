@@ -10,7 +10,7 @@ const BRANCH = 'chat-raid-data';
 const FILE = 'characters-season1.json';
 const DIR = 'crh-data.git';
 const OUT = 'drops.json';
-const EVENTS = 'events.json';   // altar results and enchants
+const EVENTS = 'events.json';   // altar results, enchants, duels and fight numbers
 
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 2 ** 31 - 1 });
 
@@ -27,7 +27,8 @@ const seen = new Map((existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : 
 
 let pos = 0, previous = new Set(), gaps = 0;
 // The log and the items are also only the current state, so they are collected from every revision too.
-const logs = new Map(), enchants = new Map();
+const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Map();
+let chars = {};
 while (pos < out.length) {
   const eol = out.indexOf(10, pos);
   const header = out.toString('utf8', pos, eol);
@@ -42,6 +43,10 @@ while (pos < out.length) {
     const text = entry.p.map(x => (typeof x === 'string' ? x : x[0])).join('');
     logs.set(`${entry.t}|${text}`, { t: entry.t, text });
   }
+  for (const d of data.duels ?? []) duels.set(d.at, { t: d.at, p: d.n, w: d.w });
+  // Per hero in a world boss fight: [damage, healing, damage taken, tries, seconds, ...]. The newest copy of each boss wins.
+  if (data.world?.c) worlds.set(data.world.born, data.world.c);
+  chars = data.chars ?? chars;
   for (const [login, c] of Object.entries(data.chars ?? {})) {
     for (const item of [...Object.values(c.gear ?? {}), ...(c.bag ?? [])]) {
       if (!item?.ench) continue;
@@ -74,7 +79,22 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
     if (item) item.effect = m[1];
   }
 }
-writeFileSync(EVENTS, JSON.stringify({ altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t) }, null, 1));
+// World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
+const world = {};
+for (const heroes of worlds.values()) {
+  for (const [login, v] of Object.entries(heroes)) {
+    const row = (world[login] ??= { dmg: 0, heal: 0, taken: 0, secs: 0 });
+    row.dmg += v[0]; row.heal += v[1]; row.taken += v[2]; row.secs += v[4];
+  }
+}
+const combat = Object.entries(chars).map(([login, c]) => ({
+  p: c.name ?? login, ...(world[login] ?? { dmg: 0, heal: 0, taken: 0, secs: 0 }),
+  allDmg: c.ach?.dmg ?? 0, allHeal: c.ach?.heal ?? 0, falls: c.ach?.fall ?? 0,
+}));
+writeFileSync(EVENTS, JSON.stringify({
+  altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
+  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat,
+}, null, 1));
 
 const table = field => {
   const rows = {};

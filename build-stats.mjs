@@ -39,7 +39,7 @@ const html = `<!DOCTYPE html>
 <html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat Raiders: drop-tilastot</title>
-<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants and repeated items; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
+<meta name="claude:search" content="Unofficial drop statistics for the Chat Raiders game. Tabs rank players, classes, armour groups, slots, bosses, rolls and luck, and list rare finds, raid set progress, altar sacrifices with corrupted items, enchants, repeated items charts of the leaders' race and rarity by source, duel records, and damage, healing and damage taken; a player opens to their own view; side cards show the latest and best drops, rarity totals and drops per hour.">
 <style>
 /* Colours and fonts follow the game page's default "tavern" theme and "classic" font. */
 :root{color-scheme:dark;--bg:#14100c;--bg2:#2b2118;--edge:#b8923f;--edge2:#6d5a2f;--edge3:#5b4a2c;--gold:#f0cf7a;--on-gold:#1a130b;--fg:#f3e9d2;--mut:#d8c9a8;--mut2:#a8997a;--btn:#5a4520;--btn3:#2a2118;--head:Georgia,"Palatino Linotype",serif}
@@ -54,7 +54,7 @@ header p{margin:0;color:var(--mut2);font-size:12px}
 button{font:inherit;cursor:pointer;color:#fff;background:var(--btn);border:1px solid var(--edge);border-radius:5px;padding:4px 10px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 nav{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding:8px 6px 0;border-bottom:2px solid var(--edge2)}
-nav button{font:700 14px var(--head);padding:6px 14px;color:var(--mut);background:var(--btn3);border-color:var(--edge2);border-bottom:none;border-radius:8px 8px 0 0}
+nav button{font:700 14px var(--head);padding:6px 8px;color:var(--mut);background:var(--btn3);border-color:var(--edge2);border-bottom:none;border-radius:8px 8px 0 0}
 nav button[aria-pressed=true]{color:var(--on-gold);background:var(--gold);border-color:var(--gold)}
 .page{display:grid;grid-template-columns:296px minmax(0,420px) 296px;justify-content:center;align-items:start;gap:14px;padding:12px 10px}
 .col{display:grid;gap:10px;min-width:0}
@@ -89,6 +89,13 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .share{margin-left:6px}
 .curve{display:block;width:100%;height:auto;margin:4px 0}
 .curve text{fill:var(--mut2);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;margin:2px 0 6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.heat{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;font-size:11.5px}
+.heat th{font-weight:400;color:var(--mut);text-align:center;overflow:hidden}
+.heat th:first-child{text-align:left;white-space:nowrap;text-overflow:ellipsis}
+.heat td{text-align:center;height:22px;border-radius:3px}
+@media (max-width:1450px){nav button{font-size:12px;padding:6px 7px}}
 @media (max-width:1050px){.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
 </style></head><body>
 <header><h1>Chat Raiders: drop-tilastot</h1><p><span id="info"></span> · <span id="age"></span></p></header>
@@ -129,7 +136,10 @@ const VIEWS = {
   '💎 Löydöt': ['Harvinaiset löydöt', null, 'Uniquet, settipalat ja petit, uusin ensin.'],
   '🔥 Alttari': ['Alttarin uhraukset', null, 'Nousu ja Corrupted ovat mahdollisia 24.12. klo 19.26 alkaen.'],
   '✨ Enchantit': ['Enchantit', null, 'Enchantit, jotka ovat näkyneet jonkun itemissä.'],
+  '🤺 Duelit': ['Duelit', null, 'Voitot ja tappiot valitulta ajalta.'],
+  '💥 DPS': ['DPS, healing ja damage taken', null, 'Per sekunti maailmanboss-taisteluista, vähintään 5 min taisteluaikaa. Aikasuodatin ei vaikuta. Damage taken on tulkinta datasta.'],
   '🧩 Setit': ['Settien keräily', null, 'Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.'],
+  '📊 Chartit': ['Kärjen kisa', null, 'Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.'],
   '🔁 Toistot': ['Sama itemi useammin kuin kerran', d => d.p + '\\n' + d.n, 'Sama pelaaja ja sama itemin nimi. Statsit voivat erota.'],
 };
 const isTop = d => d.r === 'mythic' || d.r === 'unique';
@@ -138,7 +148,7 @@ const last = D.length ? D[D.length - 1].t : 0;
 let start = D.length ? D[0].t : 0;
 for (let i = D.length - 1; i > 0; i--) if (D[i].t - D[i - 1].t > 3 * 36e5) { start = D[i].t; break; }
 const RANGES = { 'Koko kausi': 0, 'Viime sessio': start, 'Viimeiset 2 h': last - 2 * 36e5 };
-const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '' };
+const state = { view: '🏆 Pelaajat', range: 'Viime sessio', all: false, who: '', player: '', metric: 'DPS' };
 // Remember the selection over reloads; storage may be unavailable.
 try { Object.assign(state, JSON.parse(sessionStorage.getItem('crh3') || '{}')); } catch {}
 const $ = id => document.getElementById(id);
@@ -384,6 +394,116 @@ function enchantRows(q) {
     .map(r => statRow(r.pos, r.name, counts(r.items), r.items.length, 'kpl'))];
 }
 
+// Cumulative drops of the five players with the most drops in the chosen time, one step per drop.
+const LINES = ['#3987e5', '#008300', '#d55181', '#c98500', '#199e70'];
+function race(list) {
+  const top = byPlayer(list).slice(0, 5).map(x => x[0]);
+  if (!top.length) return [el('p', 'note', 'Ei droppeja valitulta ajalta.')];
+  const series = top.map(name => { let n = 0; return { name, v: list.map(d => d.p === name ? ++n : n) }; });
+  const W = 396, H = 210, left = 26, right = 30, max = Math.max(...series.map(s => s.v[s.v.length - 1]));
+  const x = i => left + (list.length > 1 ? i / (list.length - 1) : 1) * (W - left - right);
+  const y = v => 8 + (1 - v / max) * (H - 30);
+  const node = (tag, attrs, text) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const svg = node('svg', { class: 'curve', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Kärjen kertyneet dropit' });
+  for (const v of [0, Math.round(max / 2), max]) svg.append(
+    node('line', { x1: left, x2: W - right, y1: y(v), y2: y(v), stroke: '#3d3120' }),
+    node('text', { x: 0, y: y(v) + 4 }, v));
+  // End values are spread out so that close players stay readable.
+  let below = -99;
+  const labels = series.map((s, i) => ({ s, i, at: y(s.v[s.v.length - 1]) })).sort((a, b) => a.at - b.at)
+    .map(l => { below = Math.max(l.at, below + 12); return { ...l, at: below }; });
+  series.forEach((s, i) => svg.append(node('path', { d: 'M' + s.v.map((v, k) => x(k).toFixed(1) + ' ' + y(v).toFixed(1)).join('L'),
+    fill: 'none', stroke: LINES[i], 'stroke-width': 2, 'stroke-linejoin': 'round' })));
+  for (const l of labels) svg.append(node('text', { x: W - right + 6, y: l.at + 4 }, l.s.v[l.s.v.length - 1]));
+  const cross = node('line', { y1: 8, y2: y(0), stroke: '#a8997a', visibility: 'hidden' });
+  svg.append(cross, node('text', { x: left, y: H - 4 }, when(list[0].t)),
+    node('text', { x: W - right, y: H - 4, 'text-anchor': 'end' }, when(list[list.length - 1].t)));
+  // Pointing at the chart shows the standings at that moment.
+  const tip = el('p', 'note', 'Osoita käyrää nähdäksesi tilanteen.');
+  svg.onpointermove = svg.onpointerdown = e => {
+    const box = svg.getBoundingClientRect(), px = (e.clientX - box.left) * W / box.width;
+    const k = Math.max(0, Math.min(list.length - 1, Math.round((px - left) / (W - left - right) * (list.length - 1))));
+    cross.setAttribute('x1', x(k)); cross.setAttribute('x2', x(k)); cross.setAttribute('visibility', 'visible');
+    tip.textContent = when(list[k].t) + ': ' + [...series].sort((a, b) => b.v[k] - a.v[k]).map(s => s.name + ' ' + s.v[k]).join(', ');
+  };
+  const legend = el('div', 'legend');
+  series.forEach((s, i) => {
+    const item = el('span'), mark = el('i'); mark.style.background = LINES[i];
+    item.append(mark, document.createTextNode(s.name)); opens(item, s.name); legend.append(item);
+  });
+  return [legend, svg, tip];
+}
+// Share of each rarity among the drops of one source; the strongest Mythic + Unique sources first.
+const HEAT = () => R.slice(2);
+// Short time ranges have few drops per source.
+const heatMin = list => list.length < 200 ? 5 : 10;
+function heatRows(list) {
+  const map = new Map();
+  for (const d of list) { const k = d.f || 'Muu'; if (!map.has(k)) map.set(k, []); map.get(k).push(d); }
+  const share = items => items.filter(isTop).length / items.length;
+  return [...map].filter(x => x[1].length >= heatMin(list)).sort((a, b) => share(b[1]) - share(a[1]) || b[1].length - a[1].length);
+}
+function heatmap(rows) {
+  const table = el('table', 'heat'), head = el('tr'), first = el('th', '', 'Lähde (dropit)');
+  first.style.width = '40%'; head.append(first);
+  HEAT().forEach(([, label, color]) => { const th = colored('th', '', label, color); th.style.fontSize = '11px'; th.title = label; head.append(th); });
+  table.append(head);
+  const max = Math.max(0.01, ...rows.flatMap(([, items]) => HEAT().map(r => items.filter(d => d.r === r[0]).length / items.length)));
+  for (const [source, items] of rows) {
+    const tr = el('tr'), name = el('th', '', source + ' (' + items.length + ')'); name.title = source; tr.append(name);
+    for (const [key, label] of HEAT()) {
+      const n = items.filter(d => d.r === key).length, part = n / items.length;
+      const td = el('td', '', n ? Math.round(100 * part) + '%' : '');
+      td.style.background = 'rgba(240,207,122,' + (n ? 0.1 + 0.9 * part / max : 0.04) + ')';
+      td.style.color = part / max > 0.5 ? '#1a130b' : '#f3e9d2';
+      td.title = source + ', ' + label + ': ' + n + ' / ' + items.length;
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  return table;
+}
+
+function duelRows(q) {
+  const all = EV.duels.filter(d => d.t >= RANGES[state.range]), map = new Map();
+  for (const d of all) d.p.forEach((name, side) => {
+    const r = map.get(name) || { name, won: 0, lost: 0, against: new Map() };
+    r[d.w === side ? 'won' : 'lost']++;
+    const other = d.p[1 - side]; r.against.set(other, (r.against.get(other) || 0) + 1);
+    map.set(name, r);
+  });
+  const total = el('div', 'row'), sums = el('span', 'sub');
+  sums.append(el('span', '', all.length + ' duelia')); total.append(sums);
+  return [total, ...[...map.values()].sort((a, b) => b.won - a.won || a.lost - b.lost)
+    .map((r, i) => ({ ...r, pos: i + 1 })).filter(r => !q || r.name.toLowerCase().includes(q)).map(r => {
+      const rival = [...r.against].sort((a, b) => b[1] - a[1])[0];
+      return statRow(r.pos, r.name, [el('span', '', 'Voittoprosentti ' + Math.round(100 * r.won / (r.won + r.lost)) + ' %'),
+        el('span', '', 'Useimmin vastassa ' + rival[0] + ' (' + rival[1] + ')')], r.won + '–' + r.lost, '');
+    })];
+}
+// Per second in world boss fights, with the season totals under the name.
+const METRICS = { DPS: ['dmg', 'DPS'], Healing: ['heal', 'HPS'], 'Damage taken': ['taken', '/ s'] };
+const big = n => n >= 1e6 ? (n / 1e6).toLocaleString('fi-FI', { maximumFractionDigits: 1 }) + ' milj.' : n.toLocaleString('fi-FI');
+function combatRows(q) {
+  const [key, unit] = METRICS[state.metric] || METRICS.DPS;
+  const picker = el('div', 'seg'); picker.style.margin = '0 0 6px';
+  buttons(picker, Object.keys(METRICS), 'metric');
+  const rows = EV.combat.filter(r => r.secs >= 300 && r[key] > 0).sort((a, b) => b[key] / b.secs - a[key] / a.secs)
+    .map((r, i) => ({ ...r, pos: i + 1 })).filter(r => !q || r.p.toLowerCase().includes(q)).map(r => {
+      const parts = [el('span', '', 'Bosseissa ' + big(r[key]))];
+      if (key === 'dmg') parts.push(el('span', '', 'Koko kausi ' + big(r.allDmg)));
+      if (key === 'heal') parts.push(el('span', '', 'Koko kausi ' + big(r.allHeal)));
+      if (key === 'taken') parts.push(el('span', '', 'Kaatumisia koko kaudella ' + r.falls));
+      return statRow(r.pos, r.p, parts, Math.round(r[key] / r.secs).toLocaleString('fi-FI'), unit);
+    });
+  return [picker, ...rows];
+}
+
 // How old the built page is. The schedule runs every 10 minutes but is often late.
 function showAge() {
   const min = Math.floor((Date.now() - BUILT) / 6e4), stale = min >= 30;
@@ -417,6 +537,20 @@ function draw() {
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
     $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + byPlayer((state.view === '🔥 Alttari' ? EV.altar : EV.enchants).filter(x => x.t >= RANGES[state.range] && x.p.toLowerCase().includes(q))).length + ' pelaajaa)';
+  } else if (state.view === '📊 Chartit') {
+    const rows = heatRows(list);
+    $('list').replaceChildren(...race(list), el('h2', '', 'Mistä harvinaiset tulevat'),
+      el('p', 'note', 'Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ' + heatMin(list) + ' droppia, järjestys: Mythic + Unique.'));
+    const n = Math.max(4, Math.floor((innerHeight - $('list').getBoundingClientRect().bottom - 90) / 24));
+    $('list').append(heatmap(state.all ? rows : rows.slice(0, n)));
+    $('more').hidden = rows.length <= n;
+    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + rows.length + ')';
+  } else if (state.view === '🤺 Duelit' || state.view === '💥 DPS') {
+    const rows = state.view === '💥 DPS' ? combatRows(q) : duelRows(q);
+    const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 90) / 52));
+    $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
+    $('more').hidden = rows.length <= n;
+    $('more').textContent = state.all ? 'Näytä vähemmän' : 'Näytä kaikki (' + (rows.length - 1) + ' pelaajaa)';
   } else if (state.view === '🧩 Setit') {
     const rows = setRows(q);
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 60));
