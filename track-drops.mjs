@@ -87,6 +87,14 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   if ((m = text.match(/^(\S+) votes for (.+ \(.+\))\.$/))) votes.push({ t, p: m[1], m: m[2] });
   else if ((m = text.match(/Chat chose (.+ \(.+\)) with \d+ votes?\./))) chosen.push({ t, m: m[1] });
 }
+// Who was in each raid, from the line that names everyone entering. A raid ends at the next map pick, at most 20 min later.
+const raids = [];
+for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
+  const m = text.match(/^⚔️ (.+?) enter (.+?)\. /);
+  if (!m) continue;
+  const next = chosen.find(c => c.t > t);
+  raids.push({ t, end: Math.min(next?.t ?? Infinity, t + 20 * 60000), who: m[1].split(',').map(n => n.trim()) });
+}
 // What each hero wears now: slot -> [item level, name, has an enchant].
 const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
@@ -106,7 +114,7 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 writeFileSync(EVENTS, JSON.stringify({
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
-  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, gear, known: Object.keys(known),
+  duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, gear, known: Object.keys(known),
 }, null, 1));
 
 const table = field => {
