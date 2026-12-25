@@ -91,6 +91,8 @@ nav button[aria-pressed=true]{color:var(--on-gold);background:var(--gold);border
 .col{display:grid;gap:10px;min-width:0}
 .card{border:2px solid var(--edge);border-radius:10px;padding:10px;background:linear-gradient(rgba(48,37,26,.97),rgba(22,17,12,.97));box-shadow:0 0 0 1px #000,inset 0 0 24px rgba(0,0,0,.55)}
 .card h2{font-size:15px;padding-bottom:6px}
+select{width:100%;margin-top:6px;background:#0d0a08;color:#fff;border:1px solid var(--edge2);border-radius:5px;padding:5px 6px;font:inherit;font-size:12px}
+select[hidden]{display:none}
 input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);border-radius:5px;padding:6px 8px;font:inherit}
 .seg{display:flex;gap:4px;margin-top:8px}
 .seg button{flex:1;font-size:12px;padding:4px;background:var(--btn3);border-color:var(--edge2)}
@@ -128,7 +130,7 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .heat td{text-align:center;height:22px;border-radius:3px}
 @media (max-width:1050px){#lang{position:static;justify-content:flex-end}.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.recap>:first-child{grid-column:1/-1}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
 /* The hero and combat views are not about drops, so the drop cards are left out. */
-body.solo #recap,body.solo #latestcard,body.solo.notime #ranges,body.solo .page>.col:last-child{display:none}
+body.solo #recap,body.solo #latestcard,body.solo.notime #ranges,body.solo.notime #session,body.solo .page>.col:last-child{display:none}
 body.solo .page{grid-template-columns:minmax(0,480px)}
 body.solo #main{order:0}
 /* A hero's gear check: two columns side by side, one under the other on narrow screens. */
@@ -145,7 +147,7 @@ body.check .page{grid-template-columns:minmax(0,900px)}
 <section class="card recap" id="recap" aria-label="Viime session yhteenveto"></section>
 <div class="page">
   <div class="col">
-    <section class="card"><input id="who" placeholder="Search by Twitch name" aria-label="Search by Twitch name"><div class="seg" id="ranges"></div></section>
+    <section class="card"><input id="who" placeholder="Search by Twitch name" aria-label="Search by Twitch name"><div class="seg" id="ranges"></div><select id="session" aria-label="Earlier sessions"></select></section>
     <section class="card" id="latestcard"><h2 data-t="Latest drops">Latest drops</h2><div id="latest"></div></section>
   </div>
   <div class="col" id="main"><section class="card"><h2 id="heading"></h2><p class="note" id="note"></p><div id="list"></div><button id="more"></button></section></div>
@@ -239,7 +241,7 @@ try {
 const $ = id => document.getElementById(id);
 try { state.lang = localStorage.getItem('crh-lang') || state.lang; } catch {}
 // The Finnish text is the key; EN holds the English for it.
-const EN = {": ensimmäinen täysi setti": ": first full set", ": lähimpänä täyttä settiä": ": closest to a full set", "osaa": "pieces", "🏅 Ennätykset": "🏅 Records", "Kauden ennätykset": "Season records", "Koko kauden ennätykset, aikasuodatin ei vaikuta. Tasatilanteessa ennätys pysyy sillä, joka teki sen ensin. Raidiennätyksissä vain raidit, joiden osallistujat näkyvät pelin lokissa. Setit lasketaan vain dropeista.": "Records of the whole season; the time filter has no effect. A tie stays with whoever set the record first. Raid records count only raids whose participants show in the game log. Sets count drops only.", "Uusi": "New", "Porukka yhdessä": "Everyone together", "Korkein item level": "Highest item level", "Eniten Mythic/Unique yhdessä sessiossa": "Most Mythic/Unique in one session", "Eniten droppeja yhdessä sessiossa": "Most drops in one session", "Eniten raideja": "Most raids", "raidia": "raids", "Pisin läpäisyputki": "Longest clear streak", "Eniten droppeja yhdessä raidissa": "Most drops in one raid", "Valitulta ajalta kenelläkään ei ole vielä 10 droppia.": "Nobody has 10 drops in the chosen time yet.", "Näytä koko kausi": "Show the whole season", "Saajia": "Got loot", " pelaajaa": " players", " sai vähintään 3": " got at least 3", " % kaikista": "% of all", "Kuka on saanut eniten droppeja ja minkä tasoisia. Tasatilanteessa paremmat dropit ensin. Klikkaa pelaajaa nähdäksesi tarkemmin.": "Who got the most drops, and of which rarity. Ties go to the better drops. Click a player for details.", "Paljonko droppeja kukin class on saanut. Määrään vaikuttaa myös se, moniko pelaa classia.": "How many drops each class got. The number also depends on how many play the class.", "Mille armor-ryhmälle (plate, leather, cloth) dropit ovat sopineet.": "Which armour group (plate, leather, cloth) the drops were made for.", "Mihin varustepaikkaan dropit menevät.": "Which gear slot the drops were for.", "Mitä kukin bossi on pudottanut, raideittain. Muut lähteet napin takana.": "What each boss dropped, grouped by raid. Other sources are behind the button.", "Harvinaisimmat löydöt: Uniquet, settipalat ja petit, uusin ensin.": "The rarest finds: Uniques, set pieces and pets, newest first.", "Kuinka monta palaa kustakin setistä kullakin on. Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.": "How many pieces of each set each player has. Whole season drops; the time filter has no effect. Pieces got elsewhere are not shown.", "Mitä mountteja on, miten ne saa ja kenellä ne ovat. Tämän hetken tilanne.": "Which mounts there are, how to get them and who has them. As things stand now.", "Kenelle sama item on pudonnut useammin kuin kerran. Statsit voivat erota.": "Who got the same item more than once. The stats can differ.", "Kärjen kertymä droppi kerrallaan (tauot eivät näy) sekä mistä harvinaiset tulevat.": "The leaders' running totals drop by drop (breaks are not shown), and where rare drops come from.", "Saiko joku enemmän kuin osallistumisensa perusteella kuuluisi? **Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Oletus: jokaisen dropin voi saada tasan yhtä todennäköisesti kuka tahansa osallistuja, jonka class voi käyttää sitä.": "Did anyone get more than their part in the raids would give? **Only raids** whose participants show in the game log. Assumes each drop is equally likely to go to any participant whose class can use it.", "Ei raidattu valitulla ajalla.": "Not raided in the chosen time.", "Muut lähteet": "Other sources", "Muut lähteet (": "Other sources (", "Classisi on tankki, eikä tämä lisää kestävyyttä.": "Your class is a tank, and this adds no toughness.", "Älä tee": "Don't", "Vain item level nousee: statsit ovat jo ylärajalla.": "Only item level rises: the stats are already capped.", "Ei juuri auta roolissasi.": "Does little for your role.", "Yläraja vie hyödyn (osin tai kokonaan): ": "A cap eats the gain (partly or fully): ", "Arvio (ei tarkka): ": "Estimated (not fully accurate): ", "parannus ": "healing ", "vahinko ": "damage ", "kestävyys ": "toughness ", "Statsit on laskettu pelin omalla kaavalla; vahinko- ja kestävyysprosentit ovat arvioita.": "Stats use the game's own formula; damage and toughness percentages are estimates.", "Säästä": "Save up", "Harkitse": "Consider", "Kannattaa": "Worth it", "Tämän jälkeen et enää voi tehdä parempaa: ": "After this you can no longer make the better one: ", "Vie aineksia paremmalta, josta sinulla on jo yli kolme neljäsosaa: ": "Uses materials of a better one you are over three quarters of the way to: ", "Kohde on heikoimpia itemeitäsi. Jos vaihdat sen, enchant jää vanhaan.": "The target is one of your weakest items. If you replace it, the enchant stays on the old one.", "Korvaa vanhan enchantin, joten item level nousee vain erotuksen verran.": "Replaces the old enchant, so item level rises only by the difference.", "Itemissä ei ole vielä enchantia.": "The item has no enchant yet.", "Jää: ": "Left after: ", "Näin teet: paina Kopioi komento, liitä Twitch-chattiin ja lähetä. Saman voi tehdä pelin hahmosivun enchant-pöydässä. Elementaalit kuluvat.": "How: press Copy command, paste it into Twitch chat and send. You can also do it at the enchant table on the game's hero page. The elementals are used up.", "🐎 Mountit": "🐎 Mounts", "Mountit": "Mounts", "Tämän hetken tilanne. Luku = omistajat.": "As things stand now. Number = owners.", "Ratsastaa: ": "Riding: ", "Droppaa: ": "Drops from ", "Saavutus: ": "Achievement: ", " kultaa": " gold", "Ratsastaa nyt: ": "Riding now: ", "omistajaa": "owners", " pelaajalla on mountti": " players have a mount", "🏰 Raidit": "🏰 Raids", "Raidit": "Raids", "Raidien tulokset": "Raid results", "**Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Läpäisy = viimeinen boss kaatui.": "**Only raids** whose participants show in the game log. A clear means the last boss died.", "Wipet ": "Wipes ", "Droppeja/raidi ": "Drops per raid ", "Läpäisy keskimäärin ": "Average clear ", "Wipet: ": "Wiped at: ", "huone ": "room ", " läpi, ": " cleared, ", " wipea · luku = läpäisyt / yritykset": " wipes · number = clears / attempts", "⚖️ Reiluus": "⚖️ Fairness", "Saatu vs odotettu": "Got vs expected", "**Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Oletus: jokaisen dropin voi saada tasan yhtä todennäköisesti kuka tahansa osallistuja, jonka class voi käyttää sitä.": "**Only raids** whose participants show in the game log. Assumes each drop is equally likely to go to any participant whose class can use it.", "Liian vähän dataa": "Too little data", "Selvästi odotettua enemmän": "Clearly more than expected", "Selvästi odotettua vähemmän": "Clearly less than expected", "Normaalia tuuria": "Normal luck", "Pelaajat": "Players", " raidia, ": " raids, ", "Raideja ": "Raids ", "Osallistumisia ": "Hero raids ", "Ei raideja valitulta ajalta.": "No raids in the chosen time.", "Enchanttaa nyt": "Enchant now", "Hinta: ": "Cost: ", "Itemiin: ": "Onto: ", " · korvaa ": " · replaces ", "Kopioi komento": "Copy command", "Jokainen vaihtoehto on laskettu erikseen: samoja elementaaleja ei voi käyttää kahdesti.": "Each option is counted on its own: the same elementals cannot be spent twice.", "Elementaalit eivät juuri nyt riitä mihinkään parannukseen.": "The elementals do not pay for any improvement right now.", "🏆 Pelaajat": "🏆 Players", "⚔️ Classit": "⚔️ Classes", "🛡️ Armor-ryhmät": "🛡️ Armor groups", "💍 Slotit": "💍 Slots", "🐉 Bossit": "🐉 Bosses", "🎲 Rollit": "🎲 Rolls", "🍀 Onni": "🍀 Luck", "💎 Löydöt": "💎 Rare finds", "🔥 Alttari": "🔥 Altar", "✨ Enchantit": "✨ Enchants", "🤺 Duelit": "🤺 Duels", "🧭 Hahmo": "🧭 Hero", "🗺️ Mapit": "🗺️ Maps", "🧩 Setit": "🧩 Sets", "📊 Chartit": "📊 Charts", "🔁 Toistot": "🔁 Repeats", "🍀 Tuuri": "🍀 Fortune", "💥 Taistelu": "💥 Combat", "🧭 Oma hahmo": "🧭 My hero", "Koko kausi": "Whole season", "Viime sessio": "Last session", "Viimeiset 2 h": "Last 2 h", "Eniten droppeja": "Most drops", "Classit": "Classes", "Armor-ryhmät": "Armor groups", "Slotit": "Slots", "Bossit": "Bosses", "Mistä dropit tulevat": "Where drops come from", "Korkein keskimääräinen voittoroll": "Highest average winning roll", "Vähintään 10 rollattua droppia. Luku on vain voittaneista heitoista.": "At least 10 rolled drops. Only winning rolls count.", "Mythic + Unique -osuus dropeista": "Mythic + Unique share of drops", "Vähintään 10 droppia valitulta ajalta.": "At least 10 drops in the chosen time.", "Bossien Mythic + Unique -osuus": "Mythic + Unique share by boss", "Vähintään 10 droppia valitulta ajalta. Lähteinä myös arkut ja trial.": "At least 10 drops in the chosen time. Chests and trials count as sources too.", "Harvinaiset löydöt": "Rare finds", "Uniquet, settipalat ja petit, uusin ensin.": "Uniques, set pieces and pets, newest first.", "Alttarin uhraukset": "Altar sacrifices", "Nousu ja Corrupted ovat mahdollisia 24.12. klo 19.26 alkaen.": "Upgrades and Corrupted are possible since 24 Dec 19:26.", "Enchantit": "Enchants", "Enchantit, jotka ovat näkyneet jonkun itemissä.": "Enchants that have been seen on someone\u2019s item.", "Duelit": "Duels", "Voitot ja tappiot valitulta ajalta.": "Wins and losses in the chosen time.", "DPS, healing ja damage taken": "DPS, healing and damage taken", "Per sekunti maailmanboss-taisteluista, vähintään 5 min taisteluaikaa. Aikasuodatin ei vaikuta. Damage taken on tulkinta datasta.": "Per second in world boss fights, at least 5 min of fighting. The time filter does not apply. Damage taken is inferred from the data.", "Hahmotarkistus": "Gear check", "Valitse pelaaja. Näet heikoimmat slotit, puuttuvat enchantit ja mistä niihin on pudonnut parempaa.": "Pick a player to see the weakest slots, missing enchants and where better items have dropped.", "Mappien äänet ja loot": "Map votes and loot", "Loot = dropit mapin valinnasta seuraavaan valintaan, enintään 20 min.": "Loot = drops from the map being picked until the next pick, at most 20 min.", "Settien keräily": "Set collection", "Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.": "Drops of the whole season; the time filter does not apply. Pieces gained elsewhere are not shown.", "Kärjen kisa": "Race for the lead", "Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.": "Running totals of the top five. The x axis moves one drop at a time, so breaks do not show.", "Sama itemi useammin kuin kerran": "Same item more than once", "Sama pelaaja ja sama itemin nimi. Statsit voivat erota.": "Same player and item name. Stats may differ.", "Petit": "Pets", "Muut": "Others", "Muu": "Other", "Chat Raiders: drop-tilastot": "Chat Raiders: drop stats", "Viime session yhteenveto": "Last session summary", "Hae Twitch-nimellä": "Search by Twitch name", "Harvinaisuudet": "Rarities", "Droppeja tunneittain": "Drops per hour", "Punainen osa = Mythic tai Unique. Tyhjät tunnit on jätetty pois.": "Red = Mythic or Unique. Empty hours are left out.", "Paras loot": "Best loot", "Latest drops": "Latest drops", " · edellinen ": " · previous ", "Viime sessio ": "Last session ", " droppia": " drops", "Eniten Mythic/Unique": "Most Mythic/Unique", " kpl": " pcs", "Session paras itemi": "Best item of the session", "Kopioi linkki": "Copy link", "Kopioitu": "Copied", "Puuttuu: ": "Missing: ", "Kaikki osat saatu": "All pieces found", "Korkein saatu item level: ": "Highest item level won: ", "← Takaisin": "← Back", " droppia valitulta ajalta": " drops in the chosen time", "Kehityskäyrä (korkein saatu ilvl, koko kausi)": "Progression (highest ilvl won, whole season)", "Parhaat itemit": "Best items", " uhrausta": " sacrifices", "uhrausta": "sacrifices", "Rarity nousi ": "Rarity went up ", "Nousi ": "Upgraded ", " enchanttausta": " enchants", "kpl": "pcs", "Ei droppeja valitulta ajalta.": "No drops in the chosen time.", "Kärjen kertyneet dropit": "Running drop totals of the leaders", "Osoita käyrää nähdäksesi tilanteen.": "Point at the chart to see the standings.", "Mistä harvinaiset tulevat": "Where the rare items come from", "Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ": "Share of each rarity among a source\u2019s drops (Uncommon and Rare left out). At least ", " droppia, järjestys: Mythic + Unique.": " drops, ordered by Mythic + Unique.", "Lähde (dropit)": "Source (drops)", " duelia": " duels", "Voittoprosentti ": "Win rate ", "Useimmin vastassa ": "Most often against ", "Bosseissa ": "World bosses ", "Koko kausi ": "Season ", "Kaatumisia koko kaudella ": "Falls this season ", " milj.": " million", " itemiä ilman enchanttia": " without enchant", "Hahmon varusteita ei löydy datasta.": "No gear found for this hero.", "Tyhjä slotti": "Empty slot", " kpl, max ilvl ": " drops, max ilvl ", "Parempaa ei ole vielä nähty dropeissa.": "Nothing better has been seen in drops yet.", "Heikoimmat slotit": "Weakest slots", "Ilman enchanttia": "Without an enchant", "Kaikissa on enchant.": "Everything is enchanted.", "Valittu ": "Picked ", " kertaa": " times", "ääntä": "votes", "droppia": "drops", "ka.": "avg", " droppia, ilvl ": " drops, ilvl ", "Paras ": "Best ", " rollia": " rolls", "ei yhtään Mythicia": "no Mythic yet", " droppia viimeisimmän jälkeen": " drops since the last one", "Näytä vähemmän": "Show less", "Näytä kaikki (": "Show all (", " pelaajaa)": " players)", "juuri nyt": "just now", " min sitten": " min ago", "Päivitetty ": "Updated ", " – data voi olla vanhentunutta": " – data may be out of date", "Epävirallinen · ": "Unofficial · "};
+const EN = {"Aiemmat sessiot": "Earlier sessions", "Sessio ": "Session ", ": ensimmäinen täysi setti": ": first full set", ": lähimpänä täyttä settiä": ": closest to a full set", "osaa": "pieces", "🏅 Ennätykset": "🏅 Records", "Kauden ennätykset": "Season records", "Koko kauden ennätykset, aikasuodatin ei vaikuta. Tasatilanteessa ennätys pysyy sillä, joka teki sen ensin. Raidiennätyksissä vain raidit, joiden osallistujat näkyvät pelin lokissa. Setit lasketaan vain dropeista.": "Records of the whole season; the time filter has no effect. A tie stays with whoever set the record first. Raid records count only raids whose participants show in the game log. Sets count drops only.", "Uusi": "New", "Porukka yhdessä": "Everyone together", "Korkein item level": "Highest item level", "Eniten Mythic/Unique yhdessä sessiossa": "Most Mythic/Unique in one session", "Eniten droppeja yhdessä sessiossa": "Most drops in one session", "Eniten raideja": "Most raids", "raidia": "raids", "Pisin läpäisyputki": "Longest clear streak", "Eniten droppeja yhdessä raidissa": "Most drops in one raid", "Valitulta ajalta kenelläkään ei ole vielä 10 droppia.": "Nobody has 10 drops in the chosen time yet.", "Näytä koko kausi": "Show the whole season", "Saajia": "Got loot", " pelaajaa": " players", " sai vähintään 3": " got at least 3", " % kaikista": "% of all", "Kuka on saanut eniten droppeja ja minkä tasoisia. Tasatilanteessa paremmat dropit ensin. Klikkaa pelaajaa nähdäksesi tarkemmin.": "Who got the most drops, and of which rarity. Ties go to the better drops. Click a player for details.", "Paljonko droppeja kukin class on saanut. Määrään vaikuttaa myös se, moniko pelaa classia.": "How many drops each class got. The number also depends on how many play the class.", "Mille armor-ryhmälle (plate, leather, cloth) dropit ovat sopineet.": "Which armour group (plate, leather, cloth) the drops were made for.", "Mihin varustepaikkaan dropit menevät.": "Which gear slot the drops were for.", "Mitä kukin bossi on pudottanut, raideittain. Muut lähteet napin takana.": "What each boss dropped, grouped by raid. Other sources are behind the button.", "Harvinaisimmat löydöt: Uniquet, settipalat ja petit, uusin ensin.": "The rarest finds: Uniques, set pieces and pets, newest first.", "Kuinka monta palaa kustakin setistä kullakin on. Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.": "How many pieces of each set each player has. Whole season drops; the time filter has no effect. Pieces got elsewhere are not shown.", "Mitä mountteja on, miten ne saa ja kenellä ne ovat. Tämän hetken tilanne.": "Which mounts there are, how to get them and who has them. As things stand now.", "Kenelle sama item on pudonnut useammin kuin kerran. Statsit voivat erota.": "Who got the same item more than once. The stats can differ.", "Kärjen kertymä droppi kerrallaan (tauot eivät näy) sekä mistä harvinaiset tulevat.": "The leaders' running totals drop by drop (breaks are not shown), and where rare drops come from.", "Saiko joku enemmän kuin osallistumisensa perusteella kuuluisi? **Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Oletus: jokaisen dropin voi saada tasan yhtä todennäköisesti kuka tahansa osallistuja, jonka class voi käyttää sitä.": "Did anyone get more than their part in the raids would give? **Only raids** whose participants show in the game log. Assumes each drop is equally likely to go to any participant whose class can use it.", "Ei raidattu valitulla ajalla.": "Not raided in the chosen time.", "Muut lähteet": "Other sources", "Muut lähteet (": "Other sources (", "Classisi on tankki, eikä tämä lisää kestävyyttä.": "Your class is a tank, and this adds no toughness.", "Älä tee": "Don't", "Vain item level nousee: statsit ovat jo ylärajalla.": "Only item level rises: the stats are already capped.", "Ei juuri auta roolissasi.": "Does little for your role.", "Yläraja vie hyödyn (osin tai kokonaan): ": "A cap eats the gain (partly or fully): ", "Arvio (ei tarkka): ": "Estimated (not fully accurate): ", "parannus ": "healing ", "vahinko ": "damage ", "kestävyys ": "toughness ", "Statsit on laskettu pelin omalla kaavalla; vahinko- ja kestävyysprosentit ovat arvioita.": "Stats use the game's own formula; damage and toughness percentages are estimates.", "Säästä": "Save up", "Harkitse": "Consider", "Kannattaa": "Worth it", "Tämän jälkeen et enää voi tehdä parempaa: ": "After this you can no longer make the better one: ", "Vie aineksia paremmalta, josta sinulla on jo yli kolme neljäsosaa: ": "Uses materials of a better one you are over three quarters of the way to: ", "Kohde on heikoimpia itemeitäsi. Jos vaihdat sen, enchant jää vanhaan.": "The target is one of your weakest items. If you replace it, the enchant stays on the old one.", "Korvaa vanhan enchantin, joten item level nousee vain erotuksen verran.": "Replaces the old enchant, so item level rises only by the difference.", "Itemissä ei ole vielä enchantia.": "The item has no enchant yet.", "Jää: ": "Left after: ", "Näin teet: paina Kopioi komento, liitä Twitch-chattiin ja lähetä. Saman voi tehdä pelin hahmosivun enchant-pöydässä. Elementaalit kuluvat.": "How: press Copy command, paste it into Twitch chat and send. You can also do it at the enchant table on the game's hero page. The elementals are used up.", "🐎 Mountit": "🐎 Mounts", "Mountit": "Mounts", "Tämän hetken tilanne. Luku = omistajat.": "As things stand now. Number = owners.", "Ratsastaa: ": "Riding: ", "Droppaa: ": "Drops from ", "Saavutus: ": "Achievement: ", " kultaa": " gold", "Ratsastaa nyt: ": "Riding now: ", "omistajaa": "owners", " pelaajalla on mountti": " players have a mount", "🏰 Raidit": "🏰 Raids", "Raidit": "Raids", "Raidien tulokset": "Raid results", "**Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Läpäisy = viimeinen boss kaatui.": "**Only raids** whose participants show in the game log. A clear means the last boss died.", "Wipet ": "Wipes ", "Droppeja/raidi ": "Drops per raid ", "Läpäisy keskimäärin ": "Average clear ", "Wipet: ": "Wiped at: ", "huone ": "room ", " läpi, ": " cleared, ", " wipea · luku = läpäisyt / yritykset": " wipes · number = clears / attempts", "⚖️ Reiluus": "⚖️ Fairness", "Saatu vs odotettu": "Got vs expected", "**Vain raidit**, joiden osallistujat näkyvät pelin lokissa. Oletus: jokaisen dropin voi saada tasan yhtä todennäköisesti kuka tahansa osallistuja, jonka class voi käyttää sitä.": "**Only raids** whose participants show in the game log. Assumes each drop is equally likely to go to any participant whose class can use it.", "Liian vähän dataa": "Too little data", "Selvästi odotettua enemmän": "Clearly more than expected", "Selvästi odotettua vähemmän": "Clearly less than expected", "Normaalia tuuria": "Normal luck", "Pelaajat": "Players", " raidia, ": " raids, ", "Raideja ": "Raids ", "Osallistumisia ": "Hero raids ", "Ei raideja valitulta ajalta.": "No raids in the chosen time.", "Enchanttaa nyt": "Enchant now", "Hinta: ": "Cost: ", "Itemiin: ": "Onto: ", " · korvaa ": " · replaces ", "Kopioi komento": "Copy command", "Jokainen vaihtoehto on laskettu erikseen: samoja elementaaleja ei voi käyttää kahdesti.": "Each option is counted on its own: the same elementals cannot be spent twice.", "Elementaalit eivät juuri nyt riitä mihinkään parannukseen.": "The elementals do not pay for any improvement right now.", "🏆 Pelaajat": "🏆 Players", "⚔️ Classit": "⚔️ Classes", "🛡️ Armor-ryhmät": "🛡️ Armor groups", "💍 Slotit": "💍 Slots", "🐉 Bossit": "🐉 Bosses", "🎲 Rollit": "🎲 Rolls", "🍀 Onni": "🍀 Luck", "💎 Löydöt": "💎 Rare finds", "🔥 Alttari": "🔥 Altar", "✨ Enchantit": "✨ Enchants", "🤺 Duelit": "🤺 Duels", "🧭 Hahmo": "🧭 Hero", "🗺️ Mapit": "🗺️ Maps", "🧩 Setit": "🧩 Sets", "📊 Chartit": "📊 Charts", "🔁 Toistot": "🔁 Repeats", "🍀 Tuuri": "🍀 Fortune", "💥 Taistelu": "💥 Combat", "🧭 Oma hahmo": "🧭 My hero", "Koko kausi": "Whole season", "Viime sessio": "Last session", "Viimeiset 2 h": "Last 2 h", "Eniten droppeja": "Most drops", "Classit": "Classes", "Armor-ryhmät": "Armor groups", "Slotit": "Slots", "Bossit": "Bosses", "Mistä dropit tulevat": "Where drops come from", "Korkein keskimääräinen voittoroll": "Highest average winning roll", "Vähintään 10 rollattua droppia. Luku on vain voittaneista heitoista.": "At least 10 rolled drops. Only winning rolls count.", "Mythic + Unique -osuus dropeista": "Mythic + Unique share of drops", "Vähintään 10 droppia valitulta ajalta.": "At least 10 drops in the chosen time.", "Bossien Mythic + Unique -osuus": "Mythic + Unique share by boss", "Vähintään 10 droppia valitulta ajalta. Lähteinä myös arkut ja trial.": "At least 10 drops in the chosen time. Chests and trials count as sources too.", "Harvinaiset löydöt": "Rare finds", "Uniquet, settipalat ja petit, uusin ensin.": "Uniques, set pieces and pets, newest first.", "Alttarin uhraukset": "Altar sacrifices", "Nousu ja Corrupted ovat mahdollisia 24.12. klo 19.26 alkaen.": "Upgrades and Corrupted are possible since 24 Dec 19:26.", "Enchantit": "Enchants", "Enchantit, jotka ovat näkyneet jonkun itemissä.": "Enchants that have been seen on someone\u2019s item.", "Duelit": "Duels", "Voitot ja tappiot valitulta ajalta.": "Wins and losses in the chosen time.", "DPS, healing ja damage taken": "DPS, healing and damage taken", "Per sekunti maailmanboss-taisteluista, vähintään 5 min taisteluaikaa. Aikasuodatin ei vaikuta. Damage taken on tulkinta datasta.": "Per second in world boss fights, at least 5 min of fighting. The time filter does not apply. Damage taken is inferred from the data.", "Hahmotarkistus": "Gear check", "Valitse pelaaja. Näet heikoimmat slotit, puuttuvat enchantit ja mistä niihin on pudonnut parempaa.": "Pick a player to see the weakest slots, missing enchants and where better items have dropped.", "Mappien äänet ja loot": "Map votes and loot", "Loot = dropit mapin valinnasta seuraavaan valintaan, enintään 20 min.": "Loot = drops from the map being picked until the next pick, at most 20 min.", "Settien keräily": "Set collection", "Koko kauden dropit, aikasuodatin ei vaikuta. Muualta saadut osat eivät näy.": "Drops of the whole season; the time filter does not apply. Pieces gained elsewhere are not shown.", "Kärjen kisa": "Race for the lead", "Viiden eniten droppeja saaneen kertymä. Vaaka-akseli etenee droppi kerrallaan, joten tauot eivät näy.": "Running totals of the top five. The x axis moves one drop at a time, so breaks do not show.", "Sama itemi useammin kuin kerran": "Same item more than once", "Sama pelaaja ja sama itemin nimi. Statsit voivat erota.": "Same player and item name. Stats may differ.", "Petit": "Pets", "Muut": "Others", "Muu": "Other", "Chat Raiders: drop-tilastot": "Chat Raiders: drop stats", "Viime session yhteenveto": "Last session summary", "Hae Twitch-nimellä": "Search by Twitch name", "Harvinaisuudet": "Rarities", "Droppeja tunneittain": "Drops per hour", "Punainen osa = Mythic tai Unique. Tyhjät tunnit on jätetty pois.": "Red = Mythic or Unique. Empty hours are left out.", "Paras loot": "Best loot", "Latest drops": "Latest drops", " · edellinen ": " · previous ", "Viime sessio ": "Last session ", " droppia": " drops", "Eniten Mythic/Unique": "Most Mythic/Unique", " kpl": " pcs", "Session paras itemi": "Best item of the session", "Kopioi linkki": "Copy link", "Kopioitu": "Copied", "Puuttuu: ": "Missing: ", "Kaikki osat saatu": "All pieces found", "Korkein saatu item level: ": "Highest item level won: ", "← Takaisin": "← Back", " droppia valitulta ajalta": " drops in the chosen time", "Kehityskäyrä (korkein saatu ilvl, koko kausi)": "Progression (highest ilvl won, whole season)", "Parhaat itemit": "Best items", " uhrausta": " sacrifices", "uhrausta": "sacrifices", "Rarity nousi ": "Rarity went up ", "Nousi ": "Upgraded ", " enchanttausta": " enchants", "kpl": "pcs", "Ei droppeja valitulta ajalta.": "No drops in the chosen time.", "Kärjen kertyneet dropit": "Running drop totals of the leaders", "Osoita käyrää nähdäksesi tilanteen.": "Point at the chart to see the standings.", "Mistä harvinaiset tulevat": "Where the rare items come from", "Rarityn osuus lähteen dropeista (Uncommon ja Rare jätetty pois). Vähintään ": "Share of each rarity among a source\u2019s drops (Uncommon and Rare left out). At least ", " droppia, järjestys: Mythic + Unique.": " drops, ordered by Mythic + Unique.", "Lähde (dropit)": "Source (drops)", " duelia": " duels", "Voittoprosentti ": "Win rate ", "Useimmin vastassa ": "Most often against ", "Bosseissa ": "World bosses ", "Koko kausi ": "Season ", "Kaatumisia koko kaudella ": "Falls this season ", " milj.": " million", " itemiä ilman enchanttia": " without enchant", "Hahmon varusteita ei löydy datasta.": "No gear found for this hero.", "Tyhjä slotti": "Empty slot", " kpl, max ilvl ": " drops, max ilvl ", "Parempaa ei ole vielä nähty dropeissa.": "Nothing better has been seen in drops yet.", "Heikoimmat slotit": "Weakest slots", "Ilman enchanttia": "Without an enchant", "Kaikissa on enchant.": "Everything is enchanted.", "Valittu ": "Picked ", " kertaa": " times", "ääntä": "votes", "droppia": "drops", "ka.": "avg", " droppia, ilvl ": " drops, ilvl ", "Paras ": "Best ", " rollia": " rolls", "ei yhtään Mythicia": "no Mythic yet", " droppia viimeisimmän jälkeen": " drops since the last one", "Näytä vähemmän": "Show less", "Näytä kaikki (": "Show all (", " pelaajaa)": " players)", "juuri nyt": "just now", " min sitten": " min ago", "Päivitetty ": "Updated ", " – data voi olla vanhentunutta": " – data may be out of date", "Epävirallinen · ": "Unofficial · "};
 const tr = s => state.lang === 'fi' ? s : EN[s] ?? s;
 const locale = () => state.lang === 'fi' ? 'fi-FI' : 'en-GB';
 function language() {
@@ -285,9 +287,35 @@ for (const d of D) {
   else SESSIONS.push([d]);
 }
 
-// Summary of the latest session, compared with the one before it. Ignores the time filter.
+// An earlier session is picked from the list under the time buttons; no button is then pressed.
+const picked = () => state.range === '' ? SESSIONS.find(x => x[0].t === state.session) : undefined;
+// Raids, votes and duels of a session start a little before its first drop, so the window has a margin.
+function inRange(t) {
+  const session = picked();
+  return session ? t >= session[0].t - 18e5 && t <= session[session.length - 1].t + 18e5 : t >= RANGES[state.range];
+}
+// Address part of a session: its date in Finnish time, with the start time if that date has several.
+function sessionSlug(session) {
+  const stamp = x => new Date(x[0].t).toLocaleString('sv-SE', { timeZone: 'Europe/Helsinki' });
+  const date = stamp(session).slice(0, 10);
+  return SESSIONS.filter(x => stamp(x).startsWith(date)).length > 1 ? date + '-' + stamp(session).slice(11, 16).replace(':', '') : date;
+}
+function sessionPicker() {
+  const box = $('session'), clock = t => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const first = el('option', '', tr('Aiemmat sessiot')); first.value = '';
+  box.replaceChildren(first, ...SESSIONS.slice(0, -1).reverse().map(x => {
+    const day = new Date(x[0].t).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'numeric' });
+    const option = el('option', '', day + ' ' + clock(x[0].t) + '–' + clock(x[x.length - 1].t) + ' · ' + x.length + tr(' droppia'));
+    option.value = x[0].t; return option;
+  }));
+  box.value = picked() ? String(state.session) : '';
+  box.hidden = SESSIONS.length < 2;
+}
+
+// Summary of the latest or the picked session, compared with the one before it. Ignores the other time filters.
 function recap() {
-  const now = SESSIONS[SESSIONS.length - 1], before = SESSIONS[SESSIONS.length - 2];
+  const chosen = picked(), at = chosen ? SESSIONS.indexOf(chosen) : SESSIONS.length - 1;
+  const now = SESSIONS[at], before = SESSIONS[at - 1];
   if (!now) return;
   const leader = items => {
     const n = new Map();
@@ -312,7 +340,7 @@ function recap() {
   const receivers = [...counts.values()];
   const versus = before ? tr(' · edellinen ') + before.length + ' / ' + before.filter(isTop).length : '';
   $('recap').replaceChildren(
-    tile(tr('Viime sessio ') + when(now[0].t), now.length + tr(' droppia'), tops.length + ' Mythic/Unique' + versus),
+    tile(tr(chosen ? 'Sessio ' : 'Viime sessio ') + when(now[0].t), now.length + tr(' droppia'), tops.length + ' Mythic/Unique' + versus),
     tile(tr('Saajia'), receivers.length + tr(' pelaajaa'), receivers.filter(n => n >= 3).length + tr(' sai vähintään 3')),
     tile(tr('Eniten droppeja'), joined(all), all.max + tr(' droppia') + ' · ' + Math.round(100 * all.max / now.length) + tr(' % kaikista')),
     tile(tr('Eniten Mythic/Unique'), rare.max ? joined(rare) : '–', rare.max + tr(' kpl')),
@@ -324,11 +352,17 @@ function recap() {
 const PAGES_URL = 'https://locheed.github.io/chat-raid-stats/';
 const inClaude = /claude/.test(location.hostname);
 function setHash() {
-  const hash = state.player ? '#p-' + encodeURIComponent(state.player) : '';
+  const session = picked();
+  const hash = state.player ? '#p-' + encodeURIComponent(state.player) : session ? '#s-' + sessionSlug(session) : '';
   if (location.hash === hash) return;
   try { history.replaceState(null, '', hash || location.pathname + location.search); } catch {}
 }
 function readHash() {
+  if (location.hash.startsWith('#s-')) {
+    const session = SESSIONS.find(x => sessionSlug(x) === location.hash.slice(3));
+    if (session) Object.assign(state, { range: '', session: session[0].t, player: '' });
+    return;
+  }
   if (!location.hash.startsWith('#p-')) return;
   let name = '';
   try { name = decodeURIComponent(location.hash.slice(3)).toLowerCase(); } catch { return; }
@@ -466,7 +500,7 @@ const byPlayer = list => {
 };
 const rarityColor = key => (R.find(r => r[0] === key) || R[0])[2];
 function altarRows(q) {
-  const all = EV.altar.filter(a => a.t >= RANGES[state.range]);
+  const all = EV.altar.filter(a => inRange(a.t));
   const fresh = all.filter(a => a.t >= ALTAR_NEW), up = a => a.from && a.r !== a.from;
   const share = n => n + ' / ' + fresh.length + (fresh.length ? ' (' + Math.round(100 * n / fresh.length) + ' %)' : '');
   const total = el('div', 'row'), sums = el('span', 'sub');
@@ -492,7 +526,7 @@ function altarRows(q) {
   return [total, ...corrupted, ...players];
 }
 function enchantRows(q) {
-  const all = EV.enchants.filter(x => x.t >= RANGES[state.range]);
+  const all = EV.enchants.filter(x => inRange(x.t));
   const color = key => ({ minor: '#3d9bff', greater: '#b55cff', legendary: '#ff9a2e' })[(ENCH[key] || [])[1]] || '#d8c9a8';
   const counts = items => {
     const n = new Map();
@@ -583,7 +617,7 @@ function heatmap(rows) {
 }
 
 function duelRows(q) {
-  const all = EV.duels.filter(d => d.t >= RANGES[state.range]), map = new Map();
+  const all = EV.duels.filter(d => inRange(d.t)), map = new Map();
   for (const d of all) d.p.forEach((name, side) => {
     const r = map.get(name) || { name, won: 0, lost: 0, against: new Map() };
     r[d.w === side ? 'won' : 'lost']++;
@@ -789,11 +823,11 @@ function checkView(name) {
     el('h2', '', tr('Ilman enchanttia')), el('p', 'note', bare.length ? bare.join(', ') : tr('Kaikissa on enchant.'))])];
 }
 function mapRows() {
-  const since = RANGES[state.range], map = new Map();
+  const map = new Map();
   const get = name => { if (!map.has(name)) map.set(name, { name, votes: 0, runs: 0, items: [] }); return map.get(name); };
-  for (const v of EV.votes) if (v.t >= since) get(v.m).votes++;
+  for (const v of EV.votes) if (inRange(v.t)) get(v.m).votes++;
   EV.chosen.forEach((c, i) => {
-    if (c.t < since) return;
+    if (!inRange(c.t)) return;
     const end = Math.min(EV.chosen[i + 1] ? EV.chosen[i + 1].t : Infinity, c.t + 20 * 6e4);
     const r = get(c.m); r.runs++; r.items.push(...D.filter(d => d.t > c.t && d.t <= end));
   });
@@ -813,7 +847,7 @@ function mapRows() {
 
 // What each class or player got in raids, against an equal share for everyone who took part.
 function fairness() {
-  const since = RANGES[state.range], known = new Map(EV.gear.map(h => [h.p, h.c]));
+  const known = new Map(EV.gear.map(h => [h.p, h.c]));
   const byClass = new Map(), byPlayer = new Map();
   const add = (map, key, expected, got, cls) => {
     const r = map.get(key) || { name: key, cls, expected: 0, got: 0, raids: 0 };
@@ -822,7 +856,7 @@ function fairness() {
   // Most items fit only some classes, so each drop is shared among the participants who could use it.
   let raids = 0, total = 0;
   for (const raid of EV.raids) {
-    if (raid.t < since) continue;
+    if (!inRange(raid.t)) continue;
     const who = new Set(raid.who), drops = D.filter(d => d.t > raid.t && d.t <= raid.end && who.has(d.p));
     if (!drops.length) continue;
     raids++; total += drops.length;
@@ -943,7 +977,7 @@ function raidRows(q) {
   const players = state.raidBy === 'Pelaajat', map = new Map();
   const picker = el('div', 'seg'); picker.style.margin = '0 0 6px';
   buttons(picker, ['Raidit', 'Pelaajat'], 'raidBy');
-  const list = EV.raids.filter(r => r.t >= RANGES[state.range]);
+  const list = EV.raids.filter(r => inRange(r.t));
   for (const raid of list) {
     const drops = D.filter(d => d.t > raid.t && d.t <= raid.end && raid.who.includes(d.p));
     for (const name of players ? raid.who : [raid.name]) {
@@ -1060,8 +1094,10 @@ function draw() {
   recap();
   if (!VIEWS[state.view]) state.view = '🏆 Pelaajat';
   navigation();
+  if (state.range === '' && !picked()) state.range = 'Viime sessio';
   buttons($('ranges'), Object.keys(RANGES), 'range');
-  const list = D.filter(d => d.t >= RANGES[state.range]);
+  sessionPicker();
+  const list = D.filter(d => inRange(d.t));
   const q = state.who.trim().toLowerCase();
   $('info').textContent = tr('Epävirallinen · ') + list.length + tr(' droppia') + (list.length ? ' · ' + when(list[0].t) + ' – ' + when(list[list.length - 1].t) : '');
 
@@ -1084,7 +1120,7 @@ function draw() {
     const n = Math.max(5, Math.floor((innerHeight - $('list').getBoundingClientRect().top - 66) / 66));
     $('list').replaceChildren(...(state.all ? rows : rows.slice(0, n)));
     $('more').hidden = rows.length <= n;
-    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + byPlayer((state.view === '🔥 Alttari' ? EV.altar : EV.enchants).filter(x => x.t >= RANGES[state.range] && x.p.toLowerCase().includes(q))).length + tr(' pelaajaa)');
+    $('more').textContent = state.all ? tr('Näytä vähemmän') : tr('Näytä kaikki (') + byPlayer((state.view === '🔥 Alttari' ? EV.altar : EV.enchants).filter(x => inRange(x.t) && x.p.toLowerCase().includes(q))).length + tr(' pelaajaa)');
   } else if (state.view === '📊 Chartit') {
     const rows = heatRows(list);
     $('list').replaceChildren(...race(list), el('h2', '', tr('Mistä harvinaiset tulevat')),
@@ -1239,6 +1275,10 @@ function draw() {
 $('more').onclick = () => { state.all = !state.all; draw(); };
 readHash();
 addEventListener('hashchange', () => { readHash(); draw(); });
+$('session').onchange = e => {
+  Object.assign(state, e.target.value ? { range: '', session: Number(e.target.value) } : { range: 'Viime sessio' }, { all: false });
+  draw();
+};
 $('who').value = state.who;
 $('who').oninput = e => { state.who = e.target.value; state.player = ''; draw(); };
 addEventListener('resize', draw);
