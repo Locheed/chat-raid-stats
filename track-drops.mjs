@@ -210,9 +210,22 @@ function levels(login, cls) {
   }
   return out;
 }
+// The mounts the player does not have yet, and how far the hero is from each: a boss drop, an achievement or the shop.
+function missingMounts(c) {
+  if (!rules?.MOUNTS) return [];
+  return Object.entries(rules.MOUNTS).filter(([id]) => !(c.mounts ?? []).includes(id)).map(([id, M]) => {
+    if (M.drop) return { id, kind: 'drop', boss: M.from, beaten: Boolean(c.slain?.[M.drop]) };
+    if (M.ach) {
+      const { A, step } = M.ach, need = A.steps[step - 1];
+      return { id, kind: 'ach', name: A.name, text: A.text, have: Math.min(rules.achValue(c, A), need), need,
+        bosses: A.id === 'slay' ? rules.SLAY_IDS.filter(b => !c.slain?.[b]).map(b => rules.SLAY_BOSSES[b]) : [] };
+    }
+    return { id, kind: 'shop', cost: M.cost, gold: c.gold ?? 0 };
+  });
+}
 // What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
 const gear = Object.entries(chars).map(([login, c]) => ({
-  p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), ilvls: levels(login, c.cls),
+  p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
   ...preview(c),
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot]])),
