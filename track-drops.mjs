@@ -152,11 +152,13 @@ function preview(c) {
     return { now: numbers(c), after };
   } catch { return {}; }
 }
-// What each hero wears now: slot -> [item level, name, has an enchant].
+const levelOf = i => i.ilvl || Math.max(1, Math.round((i.power || 0) / (WEIGHT[i.slot] || 1)));
+// What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
 const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
   ...preview(c),
-  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [i.ilvl || Math.max(1, Math.round((i.power || 0) / (WEIGHT[i.slot] || 1))), i.name, i.ench ?? '', i.id, i.slot]])),
+  bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot]),
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot]])),
 }));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};
