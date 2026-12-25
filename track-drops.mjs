@@ -19,7 +19,9 @@ if (!existsSync(DIR)) git(['clone', '--bare', '--single-branch', '--branch', BRA
 else git(['-C', DIR, 'fetch', 'origin', `+${BRANCH}:${BRANCH}`]);
 
 // Oldest first, so a later copy of the same drop wins.
-const revs = git(['-C', DIR, 'rev-list', '--reverse', BRANCH]).toString().trim().split('\n');
+// Each revision with the time it was saved.
+const history = git(['-C', DIR, 'log', '--reverse', '--format=%H %ct', BRANCH]).toString().trim().split('\n').map(line => line.split(' '));
+const revs = history.map(([hash]) => hash);
 const out = git(['-C', DIR, 'cat-file', '--batch'], revs.map(r => `${r}:${FILE}\n`).join(''));
 
 const key = d => `${d.t}|${d.login}|${d.item.name}`;
@@ -30,10 +32,16 @@ let pos = 0, previous = new Set(), gaps = 0;
 // The log and the items are also only the current state, so they are collected from every revision too.
 const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Map();
 let chars = {}, known = {};
+// When each item was first seen on its owner, worn or in the bag.
+const firstSeen = new Map();
+// What each hero (player and class) wore, one entry per change: [time, [[place, item level, power, slot, enchant]]].
+const worn = new Map();
+let rev = 0;
 while (pos < out.length) {
   const eol = out.indexOf(10, pos);
   const header = out.toString('utf8', pos, eol);
   pos = eol + 1;
+  const saved = history[rev++][1] * 1000;
   if (header.endsWith(' missing')) continue;
   const size = Number(header.split(' ')[2]);
   const body = out.toString('utf8', pos, pos + size);
@@ -50,8 +58,14 @@ while (pos < out.length) {
   chars = data.chars ?? chars;
   known = data.ench?.known ?? known;
   for (const [login, c] of Object.entries(data.chars ?? {})) {
+    const set = Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([place, i]) => [place, i.ilvl ?? 0, i.power ?? 0, i.slot, i.ench ?? '']);
+    const hero = `${login}|${c.cls}`, list = worn.get(hero) ?? worn.set(hero, []).get(hero);
+    const text = JSON.stringify(set);
+    if (list.at(-1)?.[2] !== text) list.push([saved, set, text]);
     for (const item of [...Object.values(c.gear ?? {}), ...(c.bag ?? [])]) {
-      if (!item?.ench) continue;
+      if (!item) continue;
+      if (!firstSeen.has(`${login}|${item.id}`)) firstSeen.set(`${login}|${item.id}`, saved);
+      if (!item.ench) continue;
       enchants.set(`${login}|${item.id}|${item.ench}|${item.enchAt}`,
         { t: item.enchAt, p: c.name ?? login, e: item.ench, n: item.name, s: item.slot });
     }
@@ -89,7 +103,7 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   else if ((m = text.match(/Chat chose (.+ \(.+\)) with \d+ votes?\./))) chosen.push({ t, m: m[1] });
 }
 // The last boss of each raid; its death is the only sign in the log of a clear.
-const FINAL = { 'Harrowfield Farm': 'Harrowjack', 'Wyrmhollow Keep': 'Dravaxis', 'The Cathedral of Vaelmont': "Vael'Sorrow" };
+const FINAL = { 'Harrowfield Farm': 'Harrowjack', 'Wyrmhollow Keep': 'Dravaxis', 'Vintermoor Manor': 'Lord Vintermoor', 'The Cathedral of Vaelmont': "Vael'Sorrow" };
 // Who was in each raid, from the line that names everyone entering. A raid ends at the next map pick, at most 20 min later.
 const raids = [];
 for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
@@ -153,11 +167,54 @@ function preview(c) {
   } catch { return {}; }
 }
 const levelOf = i => i.ilvl || Math.max(1, Math.round((i.power || 0) / (WEIGHT[i.slot] || 1)));
+// Whether a bag item is one to burn: the game lets it on the altar, it carries nothing special (enchant, corruption, a story name),
+// and it is no upgrade on what the hero wears in that place.
+function spare(c, i) {
+  if (!rules?.altarOK(i) || i.ench || i.corrupt || i.named) return false;
+  if (i.classes && !i.classes.includes(c.cls)) return true;
+  const places = i.slot === 'ring' ? ['ring1', 'ring2'] : [i.slot];
+  return places.every(s => c.gear?.[s] && levelOf(c.gear[s]) >= levelOf(i));
+}
+// Where a bag item came from: [time, 'drop' or 'altar' or '', drop source, enchant time, enchant].
+const dropped = new Map(all.map(d => [`${d.login}|${d.item.id}`, d]));
+function origin(login, c, i) {
+  const drop = dropped.get(`${login}|${i.id}`), seenAt = firstSeen.get(`${login}|${i.id}`) ?? 0;
+  const burnt = !drop && altar.find(a => a.p === (c.name ?? login) && a.n === i.name && Math.abs(a.t - seenAt) < 5 * 60000);
+  const got = drop ? [drop.t, 'drop', drop.from ?? ''] : burnt ? [burnt.t, 'altar', ''] : [seenAt, '', ''];
+  return [...got, i.ench ? i.enchAt ?? 0 : 0, i.ench ?? ''];
+}
+// Set pieces the hero owns, worn or in the bag: a piece counts once per slot.
+const SET_SLOTS = { raid: ['head', 'shoulders', 'chest', 'gloves', 'belt', 'legs'], hero: ['head', 'chest', 'gloves', 'legs'] };
+function sets(c) {
+  const worn = Object.values(c.gear ?? {}).filter(Boolean), owned = [...worn, ...(c.bag ?? []).filter(Boolean)];
+  const names = new Map();
+  for (const i of owned) if (i.set || i.lset) names.set(`${i.set ? 'raid' : 'hero'}:${i.set ?? i.lset}`, [i.set ? 'raid' : 'hero', i.set ?? i.lset]);
+  return [...names.values()].map(([kind, id]) => {
+    const has = list => new Set(list.filter(i => (kind === 'raid' ? i.set : i.lset) === id).map(i => i.slot));
+    const all = has(owned);
+    const on = has(worn);
+    return { kind, id, have: all.size, of: SET_SLOTS[kind].length, pieces: SET_SLOTS[kind].map(s => [s, on.has(s) ? 'worn' : all.has(s) ? 'bag' : '']) };
+  }).sort((a, b) => b.have / b.of - a.have / a.of);
+}
+// How the hero's item level has moved, counted as the game does: worn levels plus the enchant tiers.
+const ENCH_LEVELS = { minor: 2, greater: 3, legendary: 5 };
+function levels(login, cls) {
+  const out = [];
+  for (const [t, set] of worn.get(`${login}|${cls}`) ?? []) {
+    const slots = Object.fromEntries(set.map(([place, ilvl, power, slot, ench]) =>
+      [place, levelOf({ ilvl, power, slot }) + (ENCH_LEVELS[rules?.ENCHANTS[ench]?.tier] ?? 0)]));
+    // The two rings in order of level, so that swapping their places is no change.
+    if ((slots.ring1 ?? 0) < (slots.ring2 ?? 0)) [slots.ring1, slots.ring2] = [slots.ring2, slots.ring1];
+    const total = Object.values(slots).reduce((sum, level) => sum + level, 0);
+    if (JSON.stringify(out.at(-1)?.[2]) !== JSON.stringify(slots)) out.push([t, total, slots]);
+  }
+  return out;
+}
 // What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
 const gear = Object.entries(chars).map(([login, c]) => ({
-  p: c.name ?? login, c: c.cls, elem: c.elem ?? {},
+  p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), ilvls: levels(login, c.cls),
   ...preview(c),
-  bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot]),
+  bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot]])),
 }));
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
