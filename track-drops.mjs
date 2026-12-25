@@ -170,7 +170,10 @@ const combat = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, ...(world[login] ?? { dmg: 0, heal: 0, taken: 0, secs: 0 }),
   allDmg: c.ach?.dmg ?? 0, allHeal: c.ach?.heal ?? 0, falls: c.ach?.fall ?? 0,
 }));
+// The same per world boss, so that one session can be shown: [damage, healing, damage taken, seconds].
+const bosses = [...worlds].map(([born, heroes]) => ({ t: born, c: Object.fromEntries(Object.entries(heroes).map(([login, v]) => [chars[login]?.name ?? login, [v[0], v[1], v[2], v[4]]])) }));
 writeFileSync(EVENTS, JSON.stringify({
+  bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
 }, null, 1));
