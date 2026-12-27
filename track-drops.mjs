@@ -166,8 +166,11 @@ function preview(c) {
   if (!rules) return {};
   try {
     const after = {};
+    // Also the higher tiers that compete for the same elementals, so the advice to save up can compare them.
+    const affords = E => Object.entries(E.cost).every(([k, n]) => (c.elem?.[k] ?? 0) >= n);
+    const now = Object.values(rules.ENCHANTS).filter(affords);
     for (const [id, E] of Object.entries(rules.ENCHANTS)) {
-      if (!Object.entries(E.cost).every(([k, n]) => (c.elem?.[k] ?? 0) >= n)) continue;
+      if (!affords(E) && !now.some(o => TIER[o.tier] < TIER[E.tier] && Object.keys(E.cost).some(k => o.cost[k]))) continue;
       for (const [slot, item] of Object.entries(c.gear ?? {})) {
         if (!item || !rules.ENCH_ON[E.on].slots.includes(item.slot)) continue;
         if ((TIER[rules.ENCHANTS[item.ench]?.tier] ?? 0) >= TIER[E.tier]) continue;

@@ -979,12 +979,24 @@ function effects(fx, cls) {
 const enchName = id => (ENCH[id] || [id])[0];
 const elements = o => Object.entries(o).map(([k, n]) => n + ' ' + k[0].toUpperCase() + k.slice(1)).join(', ');
 // Advice from facts only: what the item gains, and what paying for it takes away from a better enchant.
+// The worn item an enchant would go on. Items with no enchant come first, then the highest item level; never one with
+// an equal or better tier.
+const targetFor = (hero, id, on) => GEAR.map(s => hero.g[s]).filter(x => x && ON[on].includes(x[4]) && tierOf(x[2])[0] < tierOf(id)[0])
+  .sort((a, b) => !!a[2] - !!b[2] || b[0] - a[0])[0];
 function advise(option, hero, known) {
+  // A higher tier is worth saving for only if it fits a worn item and does more for the hero's role than this one.
+  const own = outcome(hero, option);
+  const beats = (id, on, fx) => {
+    const target = targetFor(hero, id, on);
+    if (!target) return false;
+    const other = outcome(hero, { id, fx, target });
+    return !own || !other || other.main > own.main + 0.05;
+  };
   const rank = id => tierOf(id)[0];
   const left = k => (hero.elem[k] || 0) - (option.cost[k] || 0);
   const affords = (cost, have) => Object.entries(cost).every(([k, n]) => have(k) >= n);
-  for (const [id, [, , cost]] of known) {
-    if (rank(id) <= rank(option.id) || !Object.keys(cost).some(k => option.cost[k])) continue;
+  for (const [id, [on, fx, cost]] of known) {
+    if (rank(id) <= rank(option.id) || !Object.keys(cost).some(k => option.cost[k]) || !beats(id, on, fx)) continue;
     const now = affords(cost, k => hero.elem[k] || 0);
     if (now && !affords(cost, left)) return [2, tr('Säästä'), tr('Tämän jälkeen et enää voi tehdä parempaa: ') + enchName(id)];
     const total = Object.values(cost).reduce((a, b) => a + b, 0);
@@ -1036,9 +1048,7 @@ function enchantNow(hero) {
   const options = known
     .filter(([, [, , cost]]) => Object.entries(cost).every(([k, n]) => (hero.elem[k] || 0) >= n))
     .map(([id, [on, fx, cost]]) => {
-      // Items with no enchant come first, then the highest item level; never one with an equal or better tier.
-      const target = GEAR.map(s => hero.g[s]).filter(x => x && ON[on].includes(x[4]) && tierOf(x[2])[0] < tierOf(id)[0])
-        .sort((a, b) => !!a[2] - !!b[2] || b[0] - a[0])[0];
+      const target = targetFor(hero, id, on);
       return { id, fx, cost, target };
     }).filter(o => o.target).map(o => {
       const result = outcome(hero, o);
