@@ -34,6 +34,8 @@ const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Ma
 let chars = {}, known = {};
 // When each item was first seen on its owner, worn or in the bag.
 const firstSeen = new Map();
+// When each raid set slot was first seen on a player, by player and set.
+const setSeen = new Map();
 // What each hero (player and class) wore, one entry per change: [time, [[place, item level, power, slot, enchant]]].
 const worn = new Map();
 let rev = 0;
@@ -65,6 +67,10 @@ while (pos < out.length) {
     for (const item of [...Object.values(c.gear ?? {}), ...(c.bag ?? [])]) {
       if (!item) continue;
       if (!firstSeen.has(`${login}|${item.id}`)) firstSeen.set(`${login}|${item.id}`, saved);
+      if (item.set) {
+        const key = `${login}|${item.set}`, slots = setSeen.get(key) ?? setSeen.set(key, new Map()).get(key);
+        if (!slots.has(item.slot)) slots.set(item.slot, saved);
+      }
       if (!item.ench) continue;
       enchants.set(`${login}|${item.id}|${item.ench}|${item.enchAt}`,
         { t: item.enchAt, p: c.name ?? login, e: item.ench, n: item.name, s: item.slot });
@@ -239,7 +245,12 @@ const owned = Object.entries(chars).flatMap(([login, c]) => {
       const row = found.get(i.set) ?? found.set(i.set, { p: c.name ?? login, set: i.set, c: hero.cls, slots: new Set() }).get(i.set);
       row.slots.add(i.slot);
     }
-  return [...found.values()].map(r => ({ ...r, slots: [...r.slots] }));
+  // at: when the newest slot held now came; full: when all six had first been seen, however long they were kept.
+  return [...found.values()].map(r => {
+    const seen = setSeen.get(`${login}|${r.set}`) ?? new Map();
+    return { ...r, slots: [...r.slots], at: Math.max(0, ...[...r.slots].map(s => seen.get(s) ?? 0)),
+      full: seen.size === 6 ? Math.max(...seen.values()) : 0 };
+  });
 });
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};

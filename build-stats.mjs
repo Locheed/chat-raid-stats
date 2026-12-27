@@ -1200,16 +1200,12 @@ function recordRows() {
   if (haul && haul.n) add('Eniten droppeja yhdessä raidissa', '', '', haul.n, tr('droppia'), [el('span', '', haul.raid.name + ' · ' + day(haul.raid.t))], haul.raid.t);
   // Who got all six pieces of each raid set first; until someone does, who has come closest.
   for (const [id, [word]] of Object.entries(SETS)) {
-    const owned = new Map();
-    let winner = null, closest = null;
-    for (const d of D) {
-      if (d.e !== id) continue;
-      if (!owned.has(d.p)) owned.set(d.p, new Set());
-      const slots = owned.get(d.p).add(d.s);
-      if (!closest || slots.size > closest.n) closest = { p: d.p, c: d.c, n: slots.size, t: d.t };
-      if (slots.size === SLOTS.length) { winner = closest = { p: d.p, c: d.c, n: slots.size, t: d.t }; break; }
-    }
-    if (!closest) continue;
+    // The same pieces as on the Sets tab: what players have, not only what the drop log shows.
+    const holders = (EV.owned || []).filter(o => o.set === id);
+    const winner = first(holders.filter(o => o.full), o => -o.full);
+    const best = winner || first(holders, o => o.slots.length * 1e13 - o.at);
+    if (!best) continue;
+    const closest = { p: best.p, c: best.c, n: winner ? SLOTS.length : best.slots.length, t: winner ? winner.full : best.at };
     add(word + tr(winner ? ': ensimmäinen täysi setti' : ': lähimpänä täyttä settiä'), closest.p, closest.c, closest.n + ' / ' + SLOTS.length, tr('osaa'),
       [el('span', '', day(closest.t))], winner ? winner.t : 0);
   }
