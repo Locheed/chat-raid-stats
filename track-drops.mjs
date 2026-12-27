@@ -161,6 +161,33 @@ const numbers = c => {
   const s = rules.statsOf(c);
   return [s.main, s.hp, s.critPct, s.critDmgPct, s.hastePct, s.speedPct, s.powerPct, s.armorPct, s.hitPct];
 };
+// How many set bonuses are on: a raid set gives one at 2, 4 and 6 pieces, a hero set at 2 and 4.
+const bonuses = gear => {
+  const worn = Object.values(gear).filter(Boolean), n = new Map();
+  for (const i of worn) for (const [key, at] of [[i.set && 'raid ' + i.set, rules.SET_AT], [i.lset && 'hero ' + i.lset, rules.LSET_AT]]) {
+    if (!key) continue;
+    const row = n.get(key) ?? n.set(key, { at, slots: new Set() }).get(key);
+    row.slots.add(i.slot);
+  }
+  return [...n.values()].reduce((sum, { at, slots }) => sum + at.filter(a => slots.size >= a).length, 0);
+};
+// The hero's stats with each bag item put on that they may wear: item id -> [[place, numbers, a set bonus is lost]].
+// Pets and special items are left out, as what they do is not a stat.
+function swaps(c) {
+  if (!rules) return {};
+  try {
+    const swap = {}, on = bonuses(c.gear ?? {});
+    for (const item of c.bag ?? []) {
+      if (!item?.id || item.slot === 'pet' || item.slot === 'special') continue;
+      if ((item.classes && !item.classes.includes(c.cls)) || (c.level ?? 1) < rules.itemReq(item)) continue;
+      for (const place of item.slot === 'ring' ? ['ring1', 'ring2'] : [item.slot]) {
+        const gear = { ...c.gear, [place]: item };
+        (swap[item.id] ??= []).push([place, numbers({ ...c, gear }), bonuses(gear) < on]);
+      }
+    }
+    return { swap };
+  } catch { return {}; }
+}
 // Stats now, and after each enchant the hero can pay for, on each worn item it could go on.
 function preview(c) {
   if (!rules) return {};
@@ -240,7 +267,7 @@ function missingMounts(c) {
 // What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
 const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
-  ...preview(c),
+  ...preview(c), ...swaps(c),
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot, i.rarity]])),
 }));
