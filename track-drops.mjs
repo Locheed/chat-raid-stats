@@ -31,6 +31,8 @@ const seen = new Map((existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : 
 let pos = 0, previous = new Set(), gaps = 0;
 // The log and the items are also only the current state, so they are collected from every revision too.
 const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Map();
+// The class each hero fought a world boss on.
+const fought = new Map();
 let chars = {}, known = {};
 // When each item was first seen on its owner, worn or in the bag.
 const firstSeen = new Map();
@@ -56,7 +58,10 @@ while (pos < out.length) {
   }
   for (const d of data.duels ?? []) duels.set(d.at, { t: d.at, p: d.n, w: d.w });
   // Per hero in a world boss fight: [damage, healing, damage taken, tries, seconds, ...]. The newest copy of each boss wins.
-  if (data.world?.c) worlds.set(data.world.born, data.world.c);
+  if (data.world?.c) {
+    worlds.set(data.world.born, data.world.c);
+    fought.set(data.world.born, Object.fromEntries(Object.keys(data.world.c).map(login => [login, data.chars?.[login]?.cls])));
+  }
   chars = data.chars ?? chars;
   known = data.ench?.known ?? known;
   for (const [login, c] of Object.entries(data.chars ?? {})) {
@@ -264,8 +269,8 @@ const combat = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, ...(world[login] ?? { dmg: 0, heal: 0, taken: 0, secs: 0 }),
   allDmg: c.ach?.dmg ?? 0, allHeal: c.ach?.heal ?? 0, falls: c.ach?.fall ?? 0,
 }));
-// The same per world boss, so that one session can be shown: [damage, healing, damage taken, seconds].
-const bosses = [...worlds].map(([born, heroes]) => ({ t: born, c: Object.fromEntries(Object.entries(heroes).map(([login, v]) => [chars[login]?.name ?? login, [v[0], v[1], v[2], v[4]]])) }));
+// The same per world boss, so that one session can be shown: [damage, healing, damage taken, seconds, class].
+const bosses = [...worlds].map(([born, heroes]) => ({ t: born, c: Object.fromEntries(Object.entries(heroes).map(([login, v]) => [chars[login]?.name ?? login, [v[0], v[1], v[2], v[4], fought.get(born)?.[login] ?? chars[login]?.cls]])) }));
 writeFileSync(EVENTS, JSON.stringify({ owned,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
