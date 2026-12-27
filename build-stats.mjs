@@ -1055,7 +1055,10 @@ function enchantNow(hero) {
     const before = o.target[2] ? ENCH_LEVELS[tierOf(o.target[2])[2].toLowerCase()] || 0 : 0;
     const [verdict, word, why] = o.advice;
     sub.append(el('span', '', tier), el('span', '', effects(o.fx, hero.c)), el('b', '', '+' + (levels - before) + ' item level'));
-    where.append(el('span', '', tr('Itemiin: ') + o.target[1] + ' · ilvl ' + o.target[0] + (o.target[2] ? tr(' · korvaa ') + enchName(o.target[2]) : '')));
+    const place = GEAR.find(s => hero.g[s] === o.target), rarity = R.find(r => r[0] === o.target[5]);
+    where.append(el('span', '', tr('Itemiin: ') + o.target[1]), el('b', '', place));
+    if (rarity) where.append(colored('b', '', rarity[1], rarity[2]));
+    where.append(el('span', '', 'ilvl ' + o.target[0] + (o.target[2] ? tr(' · korvaa ') + enchName(o.target[2]) : '')));
     where.style.color = '#f0cf7a';
     price.append(el('span', '', tr('Hinta: ') + elements(o.cost)),
       el('span', '', tr('Jää: ') + elements(Object.fromEntries(Object.entries(o.cost).map(([k, n]) => [k, (hero.elem[k] || 0) - n])))));

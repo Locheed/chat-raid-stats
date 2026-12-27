@@ -239,7 +239,7 @@ const gear = Object.entries(chars).map(([login, c]) => ({
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
   ...preview(c),
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
-  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot]])),
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot, i.rarity]])),
 }));
 // Raid set pieces each player owns now, worn or in a bag, over all their heroes; a piece counts once per slot.
 const owned = Object.entries(chars).flatMap(([login, c]) => {
