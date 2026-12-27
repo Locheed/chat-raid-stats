@@ -230,6 +230,17 @@ const gear = Object.entries(chars).map(([login, c]) => ({
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot]])),
 }));
+// Raid set pieces each player owns now, worn or in a bag, over all their heroes; a piece counts once per slot.
+const owned = Object.entries(chars).flatMap(([login, c]) => {
+  const found = new Map();
+  for (const hero of [c, ...(c.alts ?? []).filter(Boolean)])
+    for (const i of [...Object.values(hero.gear ?? {}), ...(hero.bag ?? [])]) {
+      if (!i?.set) continue;
+      const row = found.get(i.set) ?? found.set(i.set, { p: c.name ?? login, set: i.set, c: hero.cls, slots: new Set() }).get(i.set);
+      row.slots.add(i.slot);
+    }
+  return [...found.values()].map(r => ({ ...r, slots: [...r.slots] }));
+});
 // World boss numbers are summed over the bosses; damage, healing and falls of the season come from the achievements.
 const world = {};
 for (const heroes of worlds.values()) {
@@ -244,7 +255,7 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 // The same per world boss, so that one session can be shown: [damage, healing, damage taken, seconds].
 const bosses = [...worlds].map(([born, heroes]) => ({ t: born, c: Object.fromEntries(Object.entries(heroes).map(([login, v]) => [chars[login]?.name ?? login, [v[0], v[1], v[2], v[4]]])) }));
-writeFileSync(EVENTS, JSON.stringify({
+writeFileSync(EVENTS, JSON.stringify({ owned,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
