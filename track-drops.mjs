@@ -38,6 +38,8 @@ let chars = {}, known = {};
 let shop = {};
 // Each day's quests and the furthest each player got in them.
 const questDays = new Map();
+// Every strength trial run the game has listed among its records.
+const trialRuns = new Map();
 const offered = new Map(), boxes = new Map();
 // When each item was first seen on its owner, worn or in the bag.
 const firstSeen = new Map();
@@ -73,6 +75,7 @@ while (pos < out.length) {
     for (const i of shop.items) if (i?.id) offered.set(`${shop.at}|${i.id}`, { ...offered.get(`${shop.at}|${i.id}`), ...i, at: shop.at });
   }
   for (const w of data.box?.wins ?? []) boxes.set(w.at, w);
+  for (const r of data.trial?.records ?? []) trialRuns.set(r.at, r);
   if (data.quests?.list?.length) {
     const day = questDays.get(data.quests.at) ?? questDays.set(data.quests.at, { done: {} }).get(data.quests.at);
     Object.assign(day, { t: data.quests.at, until: data.quests.until, list: data.quests.list.map(q => [q.text, q.n]) });
@@ -369,8 +372,15 @@ const quests = {
     done: Object.entries(d.done).filter(([, n]) => n.some(Boolean)).map(([login, n]) => [chars[login]?.name ?? login, n]) })),
   total: Object.entries(chars).map(([login, c]) => [chars[login].name ?? login, c.ach?.quest ?? 0]).filter(([, n]) => n),
 };
+// The prize's rarity is only in the log line that hands it out.
+const lucky = [...logs.values()].map(l => l.text.match(/^(\S+) is the lucky one: (.+?) \((Uncommon|Rare|Epic|Legendary|Mythic|Unique) /)).filter(Boolean);
+const trials = {
+  runs: [...trialRuns.values()].sort((a, b) => b.at - a.at).map(r => ({ t: r.at, might: r.might, secs: r.secs, dmg: r.dmg, heroes: r.heroes, mvp: r.mvp, p: r.winner, n: r.won,
+    r: lucky.find(m => m[1] === r.winner && m[2] === r.won)?.[3].toLowerCase() ?? '' })),
+  fought: Object.entries(chars).map(([login, c]) => [c.name ?? login, c.ach?.trial ?? 0]).filter(([, n]) => n),
+};
 market.keys = rules?.SHOP_KEYS?.map(K => [K.name, K.n, K.text]) ?? [];
-writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests,
+writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests, trials,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
