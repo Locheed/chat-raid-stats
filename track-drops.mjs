@@ -379,8 +379,13 @@ const trials = {
     r: lucky.find(m => m[1] === r.winner && m[2] === r.won)?.[3].toLowerCase() ?? '' })),
   fought: Object.entries(chars).map(([login, c]) => [c.name ?? login, c.ach?.trial ?? 0]).filter(([, n]) => n),
 };
+// Which bosses each player has yet to beat; the game counts a kill for the player, whichever hero made it.
+const slay = {
+  bosses: rules?.SLAY_IDS?.map(id => rules.SLAY_BOSSES[id]) ?? [],
+  players: Object.entries(chars).map(([login, c]) => [c.name ?? login, (rules?.SLAY_IDS ?? []).flatMap((id, i) => c.slain?.[id] ? [] : [i])]),
+};
 market.keys = rules?.SHOP_KEYS?.map(K => [K.name, K.n, K.text]) ?? [];
-writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests, trials,
+writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests, trials, slay,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
