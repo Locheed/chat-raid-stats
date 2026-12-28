@@ -28,8 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node track-drops.mjs && node build-stats.mjs
-      - run: mkdir site && cp stats.html site/index.html
+      - run: node build-all.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

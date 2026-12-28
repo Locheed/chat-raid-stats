@@ -12,4 +12,5 @@ Run locally (git and Node 18+):
 
 ```sh
 node track-drops.mjs && node build-stats.mjs   # writes stats.html
+node build-all.mjs                               # writes site/: every season, as deployed
 ```

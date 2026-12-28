@@ -1,6 +1,8 @@
 crh-data.git/
 crh-code.git/
 drops.json
+drops-season*.json
+site/
 events.json
 stats.html
 heroart.pinned.js

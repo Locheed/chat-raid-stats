@@ -4,11 +4,13 @@
 // Usage: node track-drops.mjs && node build-stats.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-const rows = JSON.parse(readFileSync('drops.json', 'utf8')).map(d => ({
+const events = JSON.parse(readFileSync('events.json', 'utf8'));
+const { season = 1, seasons = [1] } = events;
+const rows = JSON.parse(readFileSync(season === 1 ? 'drops.json' : `drops-season${season}.json`, 'utf8')).map(d => ({
   t: d.t, p: d.name ?? d.login, c: d.cls, r: d.item.rarity, s: d.item.slot, g: d.item.classes,
   n: d.item.name, l: d.item.ilvl, i: d.item.icon, f: d.from ?? '', o: d.roll ?? 0, e: d.item.set ?? '', ls: d.item.lset ?? '',
 }));
-const events = JSON.parse(readFileSync('events.json', 'utf8'));
+
 // Enchant id: name and tier.
 // Mounts from the game's heroart.js: id -> [name, gold price, boss that drops it, achievement, bonus].
 const MOUNTS = {
@@ -68,6 +70,7 @@ body{margin:0;min-height:100vh;color:var(--fg);font:14px/1.3 "Segoe UI",system-u
 h1,h2{font-family:var(--head);color:var(--gold);margin:0}
 header{text-align:center;padding:8px 8px 0}
 header h1{font-size:30px;letter-spacing:1px}
+#season{position:absolute;top:8px;left:10px;width:auto;margin:0}
 #lang{position:absolute;top:8px;right:10px;display:flex;gap:4px}
 #lang button{display:grid;padding:3px;background:var(--btn3);border-color:var(--edge2);opacity:.55}
 #lang button[aria-pressed=true]{opacity:1;border-color:var(--gold)}
@@ -163,7 +166,7 @@ input{width:100%;background:#0d0a08;color:#fff;border:1px solid var(--edge2);bor
 .heat th{font-weight:400;color:var(--mut);text-align:center;overflow:hidden}
 .heat th:first-child{text-align:left;white-space:nowrap;text-overflow:ellipsis}
 .heat td{text-align:center;height:22px;border-radius:3px}
-@media (max-width:1050px){#lang{position:static;justify-content:flex-end}.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.recap>:first-child{grid-column:1/-1}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
+@media (max-width:1050px){#season{position:static;display:block;margin:0 0 6px}#lang{position:static;justify-content:flex-end}.recap{margin:10px 10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}.recap>:first-child{grid-column:1/-1}.page{grid-template-columns:minmax(0,480px)}#main{order:-1}header h1{font-size:22px}nav button{font-size:12px;padding:5px 8px}}
 /* The hero and combat views are not about drops, so the drop cards are left out. */
 body.solo #recap,body.solo #latestcard,body.solo.notime #ranges,body.solo.notime #session,body.solo .page>.col:last-child{display:none}
 body.solo .page{grid-template-columns:minmax(0,480px)}
@@ -176,7 +179,7 @@ body.check .page{grid-template-columns:minmax(0,900px)}
 
 @media (max-width:700px){}
 </style></head><body>
-<header><div id="lang"><button data-lang="en" title="English" aria-label="English"><svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0L0 30"/><path stroke="#c8102e" stroke-width="2.5" d="M0 0l60 30M60 0L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg></button><button data-lang="fi" title="Suomi" aria-label="Suomi"><svg viewBox="0 0 18 11" aria-hidden="true"><path fill="#fff" d="M0 0h18v11H0z"/><path fill="#003580" d="M5 0h3v11H5z M0 4h18v3H0z"/></svg></button></div><h1 data-t="Chat Raiders: drop-tilastot">Chat Raiders: drop stats</h1><p><span id="info"></span> · <span id="age"></span></p></header>
+<header><select id="season" aria-label="Season">${[...seasons].reverse().map(n => `<option value="${n === seasons.at(-1) ? './' : `season-${n}.html`}"${n === season ? ' selected' : ''}>Season ${n}</option>`).join('')}</select><div id="lang"><button data-lang="en" title="English" aria-label="English"><svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><path fill="#012169" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0L0 30"/><path stroke="#c8102e" stroke-width="2.5" d="M0 0l60 30M60 0L0 30"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60"/></svg></button><button data-lang="fi" title="Suomi" aria-label="Suomi"><svg viewBox="0 0 18 11" aria-hidden="true"><path fill="#fff" d="M0 0h18v11H0z"/><path fill="#003580" d="M5 0h3v11H5z M0 4h18v3H0z"/></svg></button></div><h1 data-t="Chat Raiders: drop-tilastot">Chat Raiders: drop stats</h1><p><span id="info"></span> · <span id="age"></span></p></header>
 <nav id="tabs"></nav>
 <div id="subtabs"></div>
 <section class="card recap" id="recap" aria-label="Viime session yhteenveto"></section>
@@ -301,6 +304,8 @@ function language() {
   $('recap').setAttribute('aria-label', tr('Viime session yhteenveto'));
   for (const b of document.querySelectorAll('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === state.lang);
 }
+// Another season is another page; the view stays the same.
+$('season').onchange = () => { location.href = $('season').value + location.hash; };
 for (const b of document.querySelectorAll('#lang button')) b.onclick = () => {
   state.lang = b.dataset.lang;
   try { localStorage.setItem('crh-lang', state.lang); } catch {}

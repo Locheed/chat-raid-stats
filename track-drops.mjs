@@ -2,21 +2,27 @@
 // Collects every drop of Chat Raiders from the git history of the data branch.
 // The game keeps only the last 10 drops in the file, but each save is a commit.
 // Usage: node track-drops.mjs        (needs git and Node 18+)
+// The newest season is collected, or the one given in SEASON.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const REPO = 'https://github.com/taxfree007/chat-raid-heroes';
 const BRANCH = 'chat-raid-data';
-const FILE = 'characters-season1.json';
 const DIR = 'crh-data.git';
-const OUT = 'drops.json';
 const EVENTS = 'events.json';   // altar results, enchants, duels and fight numbers
 
 const git = (args, input) => execFileSync('git', args, { input, maxBuffer: 2 ** 31 - 1 });
 
 if (!existsSync(DIR)) git(['clone', '--bare', '--single-branch', '--branch', BRANCH, REPO, DIR]);
 else git(['-C', DIR, 'fetch', 'origin', `+${BRANCH}:${BRANCH}`]);
+
+// Each season has its own data file. Old ones are found in the history too, so a removed file is not lost.
+const SEASONS = [...new Set(git(['-C', DIR, 'log', '--format=', '--name-only', BRANCH]).toString().split('\n')
+  .map(name => +name.match(/^characters-season(\d+)\.json$/)?.[1]).filter(Boolean))].sort((a, b) => a - b);
+const SEASON = +process.env.SEASON || SEASONS.at(-1) || 1;
+const FILE = `characters-season${SEASON}.json`;
+const OUT = SEASON === 1 ? 'drops.json' : `drops-season${SEASON}.json`;
 
 // Oldest first, so a later copy of the same drop wins.
 // Each revision with the time it was saved.
@@ -385,7 +391,7 @@ const slay = {
   players: Object.entries(chars).map(([login, c]) => [c.name ?? login, (rules?.SLAY_IDS ?? []).flatMap((id, i) => c.slain?.[id] ? [] : [i])]),
 };
 market.keys = rules?.SHOP_KEYS?.map(K => [K.name, K.n, K.text]) ?? [];
-writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests, trials, slay,
+writeFileSync(EVENTS, JSON.stringify({ season: SEASON, seasons: SEASONS, owned, top, market, quests, trials, slay,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
@@ -401,6 +407,8 @@ const table = field => {
   return Object.fromEntries(Object.entries(rows).sort((a, b) => b[1].total - a[1].total));
 };
 
+// A season without drops yet has nothing to summarise.
+if (!all.length) { console.log('No drops yet.'); process.exit(0); }
 console.log(`${all.length} drops, ${new Date(all[0].t).toLocaleString('fi-FI')} - ${new Date(all.at(-1).t).toLocaleString('fi-FI')}, possible gaps: ${gaps}`);
 console.log('\nBy class'); console.table(table(d => d.cls));
 // Who has won the most: players ranked by total drops, with the class or classes they won them on.
