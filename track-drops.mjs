@@ -269,6 +269,8 @@ function missingMounts(c) {
 }
 // What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
 const entry = (login, c) => ({
+  // When the game last saved anything about this player.
+  seen: c.updated ?? 0,
   // What the game's drawing code needs for the hero's portrait.
   art: Object.fromEntries(['name', 'race', 'cls', 'look', 'level', 'gear', 'founder', 'title', 'ach', 'mount', 'mounts'].map(k => [k, c[k]])),
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
