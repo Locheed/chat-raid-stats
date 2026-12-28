@@ -34,6 +34,11 @@ const logs = new Map(), enchants = new Map(), duels = new Map(), worlds = new Ma
 // The class each hero fought a world boss on.
 const fought = new Map();
 let chars = {}, known = {};
+// The shop as it is now, every item it has offered and every Mystery Box.
+let shop = {};
+// Each day's quests and the furthest each player got in them.
+const questDays = new Map();
+const offered = new Map(), boxes = new Map();
 // When each item was first seen on its owner, worn or in the bag.
 const firstSeen = new Map();
 // When each raid set slot was first seen on a player, by player and set.
@@ -63,6 +68,21 @@ while (pos < out.length) {
     fought.set(data.world.born, Object.fromEntries(Object.keys(data.world.c).map(login => [login, data.chars?.[login]?.cls])));
   }
   chars = data.chars ?? chars;
+  if (data.shop?.items) {
+    shop = data.shop;
+    for (const i of shop.items) if (i?.id) offered.set(`${shop.at}|${i.id}`, { ...offered.get(`${shop.at}|${i.id}`), ...i, at: shop.at });
+  }
+  for (const w of data.box?.wins ?? []) boxes.set(w.at, w);
+  if (data.quests?.list?.length) {
+    const day = questDays.get(data.quests.at) ?? questDays.set(data.quests.at, { done: {} }).get(data.quests.at);
+    Object.assign(day, { t: data.quests.at, until: data.quests.until, list: data.quests.list.map(q => [q.text, q.n]) });
+  }
+  for (const [login, c] of Object.entries(data.chars ?? {})) {
+    const day = questDays.get(c.quest?.at);
+    if (!day || !Array.isArray(c.quest.n)) continue;
+    const best = day.done[login] ?? [];
+    day.done[login] = day.list.map((q, i) => Math.max(best[i] ?? 0, +c.quest.n[i] || 0));
+  }
   known = data.ench?.known ?? known;
   for (const [login, c] of Object.entries(data.chars ?? {})) {
     const set = Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([place, i]) => [place, i.ilvl ?? 0, i.power ?? 0, i.slot, i.ench ?? '']);
@@ -275,9 +295,29 @@ const entry = (login, c) => ({
   art: Object.fromEntries(['name', 'race', 'cls', 'look', 'level', 'gear', 'founder', 'title', 'ach', 'mount', 'mounts'].map(k => [k, c[k]])),
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
   ...preview(c), ...swaps(c),
+  // The shop's items compared the same way, and what the player has for buying them.
+  shopSwap: swaps({ ...c, bag: wares.filter(i => !i.sold) }).swap ?? {}, gold: c.gold ?? 0,
+  keys: rules?.SHOP_KEYS?.map(K => rules.shopKeyCount(c, K)) ?? [],
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
   g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot, i.rarity, i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]])),
 });
+// What is on the shop's shelves now. The first places are for everyone, each of the rest needs a key.
+const free = shop.free || rules?.SHOP_FREE || 3;
+const wares = (shop.items ?? []).map((i, n) => ({ ...i, key: n < free ? null : n - free, price: rules?.buyPrice(i) ?? 0 }));
+// Who has bought and sold what, from the game's log.
+const trades = [];
+for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
+  let m;
+  if ((m = text.match(/^🐎 (\S+) buys the (.+?) for (\d+) gold!/))) trades.push([t, m[1], 'mount', m[2], +m[3]]);
+  else if ((m = text.match(/^(\S+) buys (.+?) for (\d+) gold!/))) trades.push([t, m[1], 'buy', m[2], +m[3]]);
+  else if ((m = text.match(/^(\S+) sells (.+?) for (\d+) gold and has/))) trades.push([t, m[1], 'sell', m[2], +m[3]]);
+  else if ((m = text.match(/^🔨 Sold! (\S+) wins \S+ (.+?) for (\d+) gold!/))) trades.push([t, m[1], 'auction', m[2], +m[3]]);
+}
+const market = {
+  at: shop.at ?? 0, minutes: shop.minutes ?? 30, now: wares, trades,
+  offered: [...offered.values()].map(i => ({ t: i.at, r: i.rarity, s: i.slot, g: i.classes ?? [], p: i.sold ?? '', c: i.sold ? chars[i.login]?.cls ?? '' : '' })),
+  boxes: [...boxes.values()].sort((a, b) => a.at - b.at).map(w => ({ t: w.at, p: w.name, gold: w.gold, bids: w.bids, day: w.day, cls: w.cls, n: w.item?.name ?? '', r: w.item?.rarity ?? '', l: w.item?.ilvl ?? 0 })),
+};
 // Each player's hero in play, with their other heroes alongside. A hero has its own gear and bag; the rest of the
 // record (elementals, mounts, achievements, gold) belongs to the player.
 const gear = Object.entries(chars).map(([login, c]) => ({
@@ -324,7 +364,13 @@ const top = rules ? Object.entries(chars).map(([login, c]) => {
   return { p: c.name ?? login, ilvl: ilvl(strongest), level: highest.level || 1, kills: sum('kills'), duels: sum('duels'), raids: sum('raids'),
     best: [strongest.cls, strongest.level || 1], high: [highest.cls, highest.level || 1], heroes: heroes.length };
 }) : [];
-writeFileSync(EVENTS, JSON.stringify({ owned, top,
+const quests = {
+  days: [...questDays.values()].sort((a, b) => b.t - a.t).map(d => ({ t: d.t, until: d.until, list: d.list,
+    done: Object.entries(d.done).filter(([, n]) => n.some(Boolean)).map(([login, n]) => [chars[login]?.name ?? login, n]) })),
+  total: Object.entries(chars).map(([login, c]) => [chars[login].name ?? login, c.ach?.quest ?? 0]).filter(([, n]) => n),
+};
+market.keys = rules?.SHOP_KEYS?.map(K => [K.name, K.n, K.text]) ?? [];
+writeFileSync(EVENTS, JSON.stringify({ owned, top, market, quests,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
