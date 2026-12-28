@@ -134,7 +134,7 @@ for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
   else if ((m = text.match(/Chat chose (.+ \(.+\)) with \d+ votes?\./))) chosen.push({ t, m: m[1] });
 }
 // The last boss of each raid; its death is the only sign in the log of a clear.
-const FINAL = { 'Harrowfield Farm': 'Harrowjack', 'Wyrmhollow Keep': 'Dravaxis', 'Vintermoor Manor': 'Lord Vintermoor', 'The Cathedral of Vaelmont': "Vael'Sorrow" };
+const FINAL = { 'The Hall of Legends': 'nepijau', 'Harrowfield Farm': 'Harrowjack', 'Wyrmhollow Keep': 'Dravaxis', 'Vintermoor Manor': 'Lord Vintermoor', 'The Cathedral of Vaelmont': "Vael'Sorrow" };
 // Who was in each raid, from the line that names everyone entering. A raid ends at the next map pick, at most 20 min later.
 const raids = [];
 for (const { t, text } of [...logs.values()].sort((a, b) => a.t - b.t)) {
@@ -161,7 +161,7 @@ const mounts = Object.entries(chars).map(([login, c]) => ({ p: c.name ?? login, 
 const WEIGHT = { shoulders: 0.75, back: 0.65, gloves: 0.65, belt: 0.6, ring: 0.5 };
 // The game's own stat formulas, to see what an enchant really gives a hero, caps included.
 // Pinned to a reviewed commit, so new code in the game never runs here unread. Bump it when the formulas change.
-const CODE_COMMIT = '5049f226807e1032137a6b8042b386055f13382b';
+const CODE_COMMIT = '9754ad886e7c9908eaf51316f6f96fc6a59c60a4';
 const CODE_DIR = 'crh-code.git';
 function gameRules() {
   try {

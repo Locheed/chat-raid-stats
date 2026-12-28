@@ -19,7 +19,7 @@ const MOUNTS = {
   warhorse: ["Armored Warhorse", 450, "", "", "+3% health"],
   sabercat: ["Frost Sabercat", 600, "", "", "+10% Crit Damage"],
   gryphon: ["Gryphon", 800, "", "Raider: 60 raid clears", "+5% XP from bosses"],
-  drake: ["Ember Drake", 1000, "", "Monster Hunter: 51 different bosses beaten", "+1.5% Attack and Spell Power"],
+  drake: ["Ember Drake", 1000, "", "Monster Hunter: 57 different bosses beaten", "+1.5% Attack and Spell Power"],
   deathcharger: ["Deathcharger", 0, "Malgrim the Lich-Lord", "", "+5% health"],
   shadowfang: ["Shadowfang", 0, "Umbrak the Night Stalker", "", "+1.5% chance to crit"],
   frostmane: ["Frostmane Ram", 0, "Grumblefrost the Snow Tyrant", "", "+1.5 Armour"],
@@ -1725,6 +1725,7 @@ function mountRows(q) {
 
 // Each raid's bosses in the order they are met.
 const RAID_BOSSES = {
+  'The Hall of Legends': ['MysteryRat', 'iqipi', 'nepijau'],
   'Harrowfield Farm': ['Gristlesnout', 'Harrowjack'],
   'The Cathedral of Vaelmont': ['Mother Candelaine', 'Maestro Dirgemont', 'Precentor Mallis', "Vael'Sorrow"],
   'Wyrmhollow Keep': ['Vorgrim', 'Ruukar', 'Dravaxis'],
