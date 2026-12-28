@@ -149,6 +149,7 @@ function gameRules() {
     const source = git(['-C', CODE_DIR, 'show', `${CODE_COMMIT}:heroart.js`]).toString();
     const window = {};
     vm.runInNewContext(source, { window, document: {} }, { timeout: 5000 });
+    writeFileSync('heroart.pinned.js', source);   // the stats page draws the heroes with it
     return window.ChatRaidArt;
   } catch (e) {
     console.warn(`No enchant previews: ${e.message.split('\n')[0]}`);
@@ -171,7 +172,8 @@ const bonuses = gear => {
   }
   return [...n.values()].reduce((sum, { at, slots }) => sum + at.filter(a => slots.size >= a).length, 0);
 };
-// The hero's stats with each bag item put on that they may wear: item id -> [[place, numbers, a set bonus is lost]].
+// The hero's stats with each bag item of their class put on: item id -> [[place, numbers, a set bonus is lost, level
+// still needed to wear it or 0]].
 // Pets and special items are left out, as what they do is not a stat.
 function swaps(c) {
   if (!rules) return {};
@@ -179,10 +181,11 @@ function swaps(c) {
     const swap = {}, on = bonuses(c.gear ?? {});
     for (const item of c.bag ?? []) {
       if (!item?.id || item.slot === 'pet' || item.slot === 'special') continue;
-      if ((item.classes && !item.classes.includes(c.cls)) || (c.level ?? 1) < rules.itemReq(item)) continue;
+      if (item.classes && !item.classes.includes(c.cls)) continue;
+      const need = (c.level ?? 1) < rules.itemReq(item) ? rules.itemReq(item) : 0;
       for (const place of item.slot === 'ring' ? ['ring1', 'ring2'] : [item.slot]) {
         const gear = { ...c.gear, [place]: item };
-        (swap[item.id] ??= []).push([place, numbers({ ...c, gear }), bonuses(gear) < on]);
+        (swap[item.id] ??= []).push([place, numbers({ ...c, gear }), bonuses(gear) < on, need]);
       }
     }
     return { swap };
@@ -265,11 +268,19 @@ function missingMounts(c) {
   });
 }
 // What each hero wears now: slot -> [item level, name, has an enchant]; the bag: [item level, name, rarity, slot].
-const gear = Object.entries(chars).map(([login, c]) => ({
+const entry = (login, c) => ({
+  // What the game's drawing code needs for the hero's portrait.
+  art: Object.fromEntries(['name', 'race', 'cls', 'look', 'level', 'gear', 'founder', 'title', 'ach', 'mount', 'mounts'].map(k => [k, c[k]])),
   p: c.name ?? login, c: c.cls, elem: c.elem ?? {}, sets: sets(c), left: missingMounts(c), ilvls: levels(login, c.cls),
   ...preview(c), ...swaps(c),
   bag: (c.bag ?? []).filter(Boolean).map(i => [levelOf(i), i.name, i.rarity, i.slot, i.id, spare(c, i), !i.classes || i.classes.includes(c.cls), ...origin(login, c, i), i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]),
-  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot, i.rarity]])),
+  g: Object.fromEntries(Object.entries(c.gear ?? {}).filter(([, i]) => i).map(([slot, i]) => [slot, [levelOf(i), i.name, i.ench ?? '', i.id, i.slot, i.rarity, i.set ? ['raid', i.set] : i.lset ? ['hero', i.lset] : null]])),
+});
+// Each player's hero in play, with their other heroes alongside. A hero has its own gear and bag; the rest of the
+// record (elementals, mounts, achievements, gold) belongs to the player.
+const gear = Object.entries(chars).map(([login, c]) => ({
+  ...entry(login, c),
+  others: (c.alts ?? []).filter(a => a?.gear).map(a => entry(login, { ...c, ...a, level: a.level ?? 1, bag: a.bag ?? [] })),
 }));
 // Raid set pieces each player owns now, worn or in a bag, over all their heroes; a piece counts once per slot.
 const owned = Object.entries(chars).flatMap(([login, c]) => {
@@ -301,7 +312,17 @@ const combat = Object.entries(chars).map(([login, c]) => ({
 }));
 // The same per world boss, so that one session can be shown: [damage, healing, damage taken, seconds, class].
 const bosses = [...worlds].map(([born, heroes]) => ({ t: born, c: Object.fromEntries(Object.entries(heroes).map(([login, v]) => [chars[login]?.name ?? login, [v[0], v[1], v[2], v[4], fought.get(born)?.[login] ?? chars[login]?.cls]])) }));
-writeFileSync(EVENTS, JSON.stringify({ owned,
+// The game's own "Top players", counted as its hall page does: item level and level from the player's best hero,
+// boss kills, duels won and raid clears from all their heroes together.
+const top = rules ? Object.entries(chars).map(([login, c]) => {
+  const heroes = [c, ...(c.alts ?? []).filter(d => d?.gear)];
+  const ilvl = d => rules.heroItemLevel(d), sum = key => heroes.reduce((total, d) => total + (+d[key] || 0), 0);
+  const best = score => [...heroes].sort((a, b) => score(b) - score(a) || (b.level || 1) - (a.level || 1))[0];
+  const strongest = best(ilvl), highest = best(d => (d.level || 1) * 1e6 + ilvl(d));
+  return { p: c.name ?? login, ilvl: ilvl(strongest), level: highest.level || 1, kills: sum('kills'), duels: sum('duels'), raids: sum('raids'),
+    best: [strongest.cls, strongest.level || 1], high: [highest.cls, highest.level || 1], heroes: heroes.length };
+}) : [];
+writeFileSync(EVENTS, JSON.stringify({ owned, top,
   bosses,
   altar, enchants: [...enchants.values()].sort((a, b) => a.t - b.t),
   duels: [...duels.values()].sort((a, b) => a.t - b.t), combat, votes, chosen, raids, mounts, gear, known: Object.keys(known),
